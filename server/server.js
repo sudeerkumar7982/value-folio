@@ -646,17 +646,31 @@ DB.initialize().then(() => {
   setTimeout(compactHistory, 60 * 1000);
   setInterval(compactHistory, 24 * 60 * 60 * 1000);
 
-  // Self-ping to prevent Render free-tier idle spin-down when deployed
+  // External keep-alive pinging. Render spin-down can only be prevented by
+  // traffic from outside the instance, so keep this failure-visible and bounded.
   const keepAliveUrl = process.env.RENDER_EXTERNAL_URL || process.env.KEEP_ALIVE_URL || 'https://value-folio.onrender.com';
   if (keepAliveUrl && !keepAliveUrl.includes('localhost')) {
-    console.log(`📡 Self keep-alive active: ${keepAliveUrl}/ping`);
-    setInterval(async () => {
+    const pingUrl = `${keepAliveUrl.replace(/\/$/, '')}/ping`;
+    let keepAliveFailures = 0;
+    const keepAlivePing = async () => {
+      const abortController = new AbortController();
+      const activeTimeout = setTimeout(() => abortController.abort(), 15000);
       try {
-        await fetch(`${keepAliveUrl.replace(/\/$/, '')}/ping`);
+        const response = await fetch(pingUrl, { signal: abortController.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        keepAliveFailures = 0;
+        console.log(`Keep-alive ping OK: ${pingUrl}`);
       } catch (err) {
-        // Silently ignore ping errors
+        keepAliveFailures += 1;
+        console.warn(`Keep-alive ping failed (${keepAliveFailures}): ${err.message}`);
+      } finally {
+        clearTimeout(activeTimeout);
       }
-    }, 5 * 60 * 1000); // Ping every 5 minutes (well below Render's 15 min threshold)
+    };
+
+    setTimeout(keepAlivePing, 10 * 1000);
+    setInterval(keepAlivePing, 5 * 60 * 1000);
+    console.log(`Keep-alive configured: ${pingUrl}`);
   }
 
   app.listen(PORT, () => {

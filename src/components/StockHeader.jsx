@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TrendingUp, TrendingDown, PlusCircle, ShoppingBag, RotateCcw, Settings, Activity, Radio, Rocket, ChevronDown, Layers, Flame, BarChart2, Briefcase, Moon, Sun } from 'lucide-react';
+import { TrendingUp, TrendingDown, PlusCircle, ShoppingBag, RotateCcw, Settings, Activity, Radio, Rocket, ChevronDown, Layers, Flame, BarChart2, Briefcase, Moon, Sun, Bell } from 'lucide-react';
 
 export default function StockHeader({ 
   profile, 
@@ -19,7 +19,8 @@ export default function StockHeader({
   marketSession,
   onToggleLive,
   isDarkMode,
-  onToggleTheme
+  onToggleTheme,
+  serverStatus = 'checking'
 }) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
@@ -315,6 +316,24 @@ export default function StockHeader({
               aria-label={`Switch to ${isDarkMode ? 'light' : 'dark'} mode`}
             >
               {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            <button
+              onClick={() => serverStatus === 'offline' && window.location.reload()}
+              className={`relative p-2 rounded-xl border transition-colors ${
+                serverStatus === 'offline'
+                  ? 'bg-rose-50 text-rose-600 border-rose-300'
+                  : serverStatus === 'checking'
+                    ? 'bg-amber-50 text-amber-600 border-amber-200'
+                    : 'bg-emerald-50 text-emerald-600 border-emerald-200'
+              }`}
+              title={serverStatus === 'offline' ? 'Server offline - click to retry' : serverStatus === 'checking' ? 'Checking server status' : 'Server online'}
+              aria-label="Server status"
+            >
+              <Bell className="w-4 h-4" />
+              {serverStatus === 'offline' && (
+                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white animate-pulse" />
+              )}
             </button>
 
             <button

@@ -1,0 +1,24 @@
+name: ValueFolio Keep Alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render health endpoint
+        run: |
+          for attempt in 1 2 3 4 5; do
+            status=$(curl -sS -o /tmp/valuefolio-ping.json -w "%{http_code}" --max-time 90 https://value-folio.onrender.com/ping || true)
+            if [ "$status" = "200" ]; then
+              echo "ValueFolio is awake"
+              exit 0
+            fi
+            echo "Ping attempt $attempt returned HTTP $status"
+            sleep 20
+          done
+          echo "ValueFolio did not respond after five attempts" >&2
+          exit 1

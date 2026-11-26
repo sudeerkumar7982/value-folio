@@ -12,7 +12,7 @@ import { MarketScreener } from './components/MarketScreener.jsx';
 import { MarketDepth } from './components/MarketDepth.jsx';
 import { PortfolioModal } from './components/PortfolioModal.jsx';
 import { Activity, ShieldCheck, Flame, TrendingUp, TrendingDown, Plus, BarChart2, DollarSign, Rocket, Trash2, Clock } from 'lucide-react';
-import { API } from './utils/api.js';
+import { API, getApiBaseUrl } from './utils/api.js';
 import { getMarketStatus } from '../shared/marketCalendar.js';
 
 export default function App() {
@@ -26,6 +26,8 @@ export default function App() {
   const [isLiveActive, setIsLiveActive] = useState(true);
   const [marketSession, setMarketSession] = useState(getMarketStatus());
   const [isDarkMode, setIsDarkMode] = useState(() => localStorage.getItem('valuefolio-theme') === 'dark');
+  const [serverStatus, setServerStatus] = useState('checking');
+  const notifiedServerOfflineRef = useRef(false);
   const lastTickTimestampRef = useRef(null);
 
   // Modals state
@@ -79,6 +81,42 @@ export default function App() {
 
   useEffect(() => {
     loadData();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const checkServer = async () => {
+      const baseUrl = getApiBaseUrl();
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        const response = await fetch(`${baseUrl}/healthz`, { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!response.ok) throw new Error(`Server returned HTTP ${response.status}`);
+        if (!cancelled) {
+          setServerStatus('online');
+          notifiedServerOfflineRef.current = false;
+        }
+      } catch (err) {
+        if (cancelled) return;
+        setServerStatus('offline');
+        if (!notifiedServerOfflineRef.current) {
+          notifiedServerOfflineRef.current = true;
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('ValueFolio server is offline', {
+              body: 'The cloud server is starting or unavailable. Your local data remains accessible.'
+            });
+          }
+        }
+      }
+    };
+
+    checkServer();
+    const interval = setInterval(checkServer, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, []);
 
   useEffect(() => {
@@ -266,6 +304,7 @@ export default function App() {
         onToggleLive={handleToggleLive}
         isDarkMode={isDarkMode}
         onToggleTheme={() => setIsDarkMode(current => !current)}
+        serverStatus={serverStatus}
       />
 
       {/* Main Container */}
