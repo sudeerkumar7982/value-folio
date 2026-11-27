@@ -27,6 +27,9 @@ npm run dev
 npm start
 ```
 
+## Render Service Availability
+Render free web services can spin down after inactivity, so the first request after a pause may show a startup screen. This repository includes a scheduled GitHub Actions ping and a server keep-alive ping; make sure GitHub Actions is enabled for the repository. Scheduled pings cannot guarantee an always-on free service. Choose an always-on Render plan if the service must never sleep.
+
 ## Free PostgreSQL Storage
 Render's free PostgreSQL databases expire after 30 days. For a no-cost database that is not a trial, use Neon Free and set its connection string as the Render service's `DATABASE_URL`:
 

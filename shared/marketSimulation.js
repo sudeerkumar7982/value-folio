@@ -303,7 +303,6 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
     stock.profile.startingPrice ||
     100
   );
-  const realCurrentPrice = openAnchor; // preserve for after backfill
 
   const priorTicks         = stock.priceTicks.filter(t => new Date(t.timestamp).getTime() <  marketOpenMs);
   const existingEventsToday = stock.priceTicks.filter(t => new Date(t.timestamp).getTime() >= marketOpenMs && t.eventId);
@@ -356,8 +355,7 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
   generated.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
   stock.priceTicks = [...priorTicks, ...generated];
-  // Keep the actual live currentPrice — don't overwrite with GBM endpoint
-  stock.profile.currentPrice = realCurrentPrice;
+  stock.profile.currentPrice = currentP;
 
   return stock;
 }
