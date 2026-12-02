@@ -143,6 +143,22 @@ test('bounded market noise stays small while event sentiment adds directional bi
   assert.ok(calculateMarketMovePercent(bearishEvent, nowMs, 0.5, 1000) < 0);
 });
 
+test('sentiment score adds sustained directional drift alongside event impact', () => {
+  const nowMs = Date.UTC(2026, 0, 1);
+  const event = [{
+    impactPercent: 25,
+    sentiment: 'POSITIVE',
+    importance: 'CRITICAL',
+    postedAt: new Date(nowMs).toISOString()
+  }];
+
+  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 50), 0);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 100), 0.0002);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 0), -0.0002);
+  assert.ok(calculateMarketMovePercent(event, nowMs, 0.5, 1000, 100) >
+    calculateMarketMovePercent(event, nowMs, 0.5, 1000, 50));
+});
+
 test('market is closed on weekends and NSE trading holidays', () => {
   assert.equal(isMarketOpenAt(Date.parse('2026-03-07T05:00:00.000Z')), false);
   assert.equal(isMarketOpenAt(Date.parse('2026-03-03T05:00:00.000Z')), false);

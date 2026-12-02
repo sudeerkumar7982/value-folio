@@ -14,6 +14,7 @@ const EVENT_IMPORTANCE_WEIGHTS = {
 };
 const EVENT_IMPACT_HALF_LIFE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_MARKET_NOISE_PER_SECOND_PERCENT = 0.01;
+const MAX_SENTIMENT_SCORE_DRIFT_PER_SECOND_PERCENT = 0.0002;
 
 function formatMarketTime(timestampMs) {
   return new Intl.DateTimeFormat('en-IN', {
@@ -109,14 +110,22 @@ export function calculateMarketMovePercent(
   events,
   nowMs = Date.now(),
   randomValue = Math.random(),
-  intervalMs = 1000
+  intervalMs = 1000,
+  sentimentScore = 50
 ) {
   const boundedRandom = Math.max(0, Math.min(1, randomValue));
   const intervalScale = Math.sqrt(Math.max(0, intervalMs) / 1000);
   const marketNoise = (boundedRandom * 2 - 1) * MAX_MARKET_NOISE_PER_SECOND_PERCENT * intervalScale;
-  const sentimentDrift = calculateEventDriftPercent(events, nowMs, intervalMs);
+  const parsedSentimentScore = Number(sentimentScore);
+  const boundedSentimentScore = Number.isFinite(parsedSentimentScore)
+    ? Math.max(0, Math.min(100, parsedSentimentScore))
+    : 50;
+  const scoreDrift = ((boundedSentimentScore - 50) / 50) *
+    MAX_SENTIMENT_SCORE_DRIFT_PER_SECOND_PERCENT *
+    Math.max(0, intervalMs) / 1000;
+  const newsDrift = calculateEventDriftPercent(events, nowMs, intervalMs);
 
-  return Number((marketNoise + sentimentDrift).toFixed(4));
+  return Number((marketNoise + newsDrift + scoreDrift).toFixed(4));
 }
 
 /**
@@ -164,7 +173,7 @@ export function simulateCatchUpTicks(stock, targetNowMs = Date.now(), maxTicksTo
   else                                        stepMs = 2 * 1000;
 
   const marketParams = getStockMarketParams(stock, targetNowMs);
-  const { upperCircuitPct, lowerCircuitPct } = marketParams;
+  const { upperCircuitPct, lowerCircuitPct, sentimentScore } = marketParams;
   let { upperCircuit, lowerCircuit } = marketParams;
   let simPrice      = Number(stock.profile.currentPrice || lastTick.price || 100);
   let currentTimeMs = lastTimeMs + stepMs;
@@ -176,7 +185,7 @@ export function simulateCatchUpTicks(stock, targetNowMs = Date.now(), maxTicksTo
       continue;
     }
 
-    const noise = calculateMarketMovePercent(stock.events, currentTimeMs, Math.random(), stepMs);
+    const noise = calculateMarketMovePercent(stock.events, currentTimeMs, Math.random(), stepMs, sentimentScore);
 
     const rawPrice = simPrice * (1 + noise / 100);
     const hitUpper = rawPrice >= upperCircuit;
@@ -227,7 +236,7 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
   if (todayTicks.length > 0) return stock;
 
   const marketParams = getStockMarketParams(stock, targetNowMs);
-  const { upperCircuitPct, lowerCircuitPct } = marketParams;
+  const { upperCircuitPct, lowerCircuitPct, sentimentScore } = marketParams;
   let { upperCircuit, lowerCircuit } = marketParams;
   // Start from the current price so generated ticks preserve the existing level.
   const openAnchor = Number(
@@ -260,7 +269,7 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
       continue;
     }
 
-    const noise = calculateMarketMovePercent(stock.events, tMs, Math.random(), stepMs);
+    const noise = calculateMarketMovePercent(stock.events, tMs, Math.random(), stepMs, sentimentScore);
 
     const rawPrice = currentP * (1 + noise / 100);
     const hitUpper = rawPrice >= upperCircuit;

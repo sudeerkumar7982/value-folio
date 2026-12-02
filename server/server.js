@@ -468,7 +468,7 @@ async function advanceMarket(symbol) {
       marketOpen: false
     };
   }
-  const noise = calculateMarketMovePercent(events, Date.now(), Math.random(), 1000);
+  const noise = calculateMarketMovePercent(events, Date.now(), Math.random(), 1000, sentimentData.sentimentScore);
 
   const newPrice = calculateNewPrice(profile ? profile.currentPrice : 100, noise, metrics.lowerCircuit, metrics.upperCircuit, 4);
   let label = noise > 0

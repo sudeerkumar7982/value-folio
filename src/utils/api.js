@@ -963,7 +963,7 @@ export const API = {
     const lastEventTick = [...stock.priceTicks].reverse().find(t => t.eventId !== null);
     const circuitAnchorPrice = lastEventTick ? lastEventTick.price : ((stock.priceTicks && stock.priceTicks.length > 0) ? stock.priceTicks[0].price : stock.profile.startingPrice);
     const circuits = getCircuitLimitsBySentiment(circuitAnchorPrice, sentimentData);
-    const noise = calculateMarketMovePercent(stock.events, Date.now(), Math.random(), 1000);
+    const noise = calculateMarketMovePercent(stock.events, Date.now(), Math.random(), 1000, sentimentData.sentimentScore);
 
     const rawPrice = stock.profile.currentPrice * (1 + noise / 100);
     // Enforce dynamic sentiment-based circuit boundaries
