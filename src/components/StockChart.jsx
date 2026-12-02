@@ -259,7 +259,9 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
       const currentSession = getMarketSessionFor(now.getTime());
       const latestMarketTick = [...sortedTicks].reverse().find(tick => {
         const timestamp = Date.parse(tick.timestamp);
-        return timestamp >= listingTimeMs && isMarketOpenAt(timestamp);
+        return timestamp >= listingTimeMs &&
+          timestamp <= now.getTime() &&
+          isMarketOpenAt(timestamp);
       });
       const session = currentSession ||
         (latestMarketTick && getMarketSessionFor(Date.parse(latestMarketTick.timestamp))) ||
@@ -271,7 +273,10 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
       const sessionStartMs = Math.max(session.marketOpen, listingTimeMs);
       const sessionTicks = sortedTicks.filter(tick => {
         const timestamp = Date.parse(tick.timestamp);
-        return timestamp >= sessionStartMs && timestamp < sessionEndMs && isMarketOpenAt(timestamp);
+        return timestamp >= sessionStartMs &&
+          timestamp <= now.getTime() &&
+          timestamp < sessionEndMs &&
+          isMarketOpenAt(timestamp);
       });
       const ticksBeforeSession = sortedTicks.filter(tick => {
         const timestamp = Date.parse(tick.timestamp);
@@ -401,7 +406,9 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
 
     const marketTicks = sortedTicks.filter(tick => {
       const timestamp = Date.parse(tick.timestamp);
-      return timestamp >= listingTimeMs && isMarketOpenAt(timestamp);
+      return timestamp >= listingTimeMs &&
+        timestamp <= now.getTime() &&
+        isMarketOpenAt(timestamp);
     });
     const requestedWindowStartMs = daysBack !== null
       ? now.getTime() - (daysBack * 24 * 60 * 60 * 1000)
