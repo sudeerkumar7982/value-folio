@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeStockMetrics } from './priceEngine.js';
+import { calculateNewPrice, computeStockMetrics } from './priceEngine.js';
+
+test('sentiment-driven ticks preserve sub-paise movement when requested', () => {
+  assert.equal(calculateNewPrice(135.78, 0.0013, 100, 200, 4), 135.7818);
+});
 
 test('52-week high uses the in-window maximum and low uses the first plotted daily price', () => {
   const now = Date.parse('2026-03-04T05:00:00.000Z');

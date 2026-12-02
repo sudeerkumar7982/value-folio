@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  calculateMarketMovePercent,
   calculateEventDriftPercent,
+  calculateMarketMovePercent,
   ensureRichIntradayHistory,
   getSentimentCircuitPercentages,
   simulateCatchUpTicks
@@ -85,6 +85,7 @@ test('real-life event impact drives rally strength and circuit bands remain unch
   assert.ok(calculateEventDriftPercent(strongBullishEvent, nowMs, 30000) > 0);
   assert.ok(calculateEventDriftPercent(strongBearishEvent, nowMs, 30000) < 0);
   assert.equal(calculateEventDriftPercent([], nowMs, 30000), 0);
+  assert.equal(calculateEventDriftPercent([], nowMs, 1000), 0);
   assert.ok(calculateEventDriftPercent(strongBullishEvent, nowMs, 30000) >
     calculateEventDriftPercent([{ ...strongBullishEvent[0], impactPercent: 3 }], nowMs, 30000));
   assert.equal(calculateEventDriftPercent([{
@@ -92,43 +93,18 @@ test('real-life event impact drives rally strength and circuit bands remain unch
     postedAt: new Date(nowMs + 1).toISOString()
   }], nowMs, 30000), 0);
 
-  const averageMove = (events) => {
-    let total = 0;
-    const sampleCount = 600;
-    for (let index = 0; index < sampleCount; index++) {
-      total += calculateMarketMovePercent(
-        100,
-        100,
-        events,
-        'TEST',
-        nowMs + index * 30000,
-        ((index * 37) % 199 + 0.5) / 200,
-        30000
-      );
-    }
-    return total / sampleCount;
-  };
-  assert.ok(averageMove(strongBullishEvent) > averageMove([]));
-  assert.ok(averageMove([]) > averageMove(strongBearishEvent));
+  assert.ok(calculateEventDriftPercent(strongBullishEvent, nowMs, 1000) >
+    calculateEventDriftPercent([], nowMs, 1000));
+  assert.ok(calculateEventDriftPercent([], nowMs, 1000) >
+    calculateEventDriftPercent(strongBearishEvent, nowMs, 1000));
 
   assert.deepEqual(getSentimentCircuitPercentages(85), { upperCircuitPct: 20, lowerCircuitPct: 5 });
   assert.deepEqual(getSentimentCircuitPercentages(50), { upperCircuitPct: 10, lowerCircuitPct: 10 });
   assert.deepEqual(getSentimentCircuitPercentages(15), { upperCircuitPct: 5, lowerCircuitPct: 20 });
 });
 
-test('event impact drives price movement even when the sentiment label disagrees', () => {
+test('event impact drives movement even when the sentiment label disagrees', () => {
   const nowMs = Date.UTC(2026, 0, 1);
-  const movesForEvents = events => Array.from({ length: 600 }, (_, index) =>
-    calculateMarketMovePercent(
-      100,
-      100,
-      events,
-      'TEST',
-      Date.UTC(2026, 0, 1) + index * 30000,
-      ((index * 37) % 199 + 0.5) / 200,
-      30000
-    )
-  );
 
   const eventImpact = [{
     impactPercent: 25,
@@ -142,10 +118,29 @@ test('event impact drives price movement even when the sentiment label disagrees
     importance: 'CRITICAL',
     postedAt: new Date(nowMs).toISOString()
   }];
-  const averageMove = moves => moves.reduce((total, move) => total + move, 0) / moves.length;
+  assert.ok(calculateEventDriftPercent(eventImpact, nowMs, 1000) > 0);
+  assert.equal(calculateEventDriftPercent(neutralImpact, nowMs, 1000), 0);
+});
 
-  assert.ok(averageMove(movesForEvents(eventImpact)) > averageMove(movesForEvents(neutralImpact)));
-  assert.ok(Math.max(...movesForEvents(neutralImpact).map(Math.abs)) < 0.5);
+test('bounded market noise stays small while event sentiment adds directional bias', () => {
+  const nowMs = Date.UTC(2026, 0, 1);
+  const bullishEvent = [{
+    impactPercent: 25,
+    sentiment: 'POSITIVE',
+    importance: 'CRITICAL',
+    postedAt: new Date(nowMs).toISOString()
+  }];
+  const bearishEvent = [{
+    ...bullishEvent[0],
+    impactPercent: -25,
+    sentiment: 'NEGATIVE'
+  }];
+
+  assert.equal(calculateMarketMovePercent([], nowMs, 0, 1000), -0.01);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000), 0);
+  assert.equal(calculateMarketMovePercent([], nowMs, 1, 1000), 0.01);
+  assert.ok(calculateMarketMovePercent(bullishEvent, nowMs, 0.5, 1000) > 0);
+  assert.ok(calculateMarketMovePercent(bearishEvent, nowMs, 0.5, 1000) < 0);
 });
 
 test('market is closed on weekends and NSE trading holidays', () => {

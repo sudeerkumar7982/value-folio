@@ -963,30 +963,22 @@ export const API = {
     const lastEventTick = [...stock.priceTicks].reverse().find(t => t.eventId !== null);
     const circuitAnchorPrice = lastEventTick ? lastEventTick.price : ((stock.priceTicks && stock.priceTicks.length > 0) ? stock.priceTicks[0].price : stock.profile.startingPrice);
     const circuits = getCircuitLimitsBySentiment(circuitAnchorPrice, sentimentData);
-    const noise = calculateMarketMovePercent(
-      stock.profile.currentPrice,
-      circuitAnchorPrice,
-      stock.events,
-      stockKey,
-      Date.now(),
-      Math.random(),
-      1000
-    );
+    const noise = calculateMarketMovePercent(stock.events, Date.now(), Math.random(), 1000);
 
     const rawPrice = stock.profile.currentPrice * (1 + noise / 100);
     // Enforce dynamic sentiment-based circuit boundaries
-    const newPrice = Math.min(Math.max(Number(rawPrice.toFixed(2)), circuits.lowerCircuit), circuits.upperCircuit);
+    const newPrice = Math.min(Math.max(Number(rawPrice.toFixed(4)), circuits.lowerCircuit), circuits.upperCircuit);
 
     stock.profile.currentPrice = newPrice;
     const nowIso = new Date().toISOString();
     const currentMin = nowIso.slice(0, 16);
     const lastTick = stock.priceTicks.length > 0 ? stock.priceTicks[stock.priceTicks.length - 1] : null;
 
-    let tickLabel = noise > 0.01
-      ? '🔥 Bullish Sentiment Buying' 
-      : noise < -0.01
-      ? '🔻 Bearish Market Selling' 
-      : '⚖️ Neutral Fluctuation';
+    let tickLabel = noise > 0
+      ? '📈 Bullish Market Movement'
+      : noise < 0
+        ? '📉 Bearish Market Movement'
+        : '⚖️ Neutral Market Movement';
 
     const hitUpperCircuit = newPrice >= circuits.upperCircuit;
     const hitLowerCircuit = newPrice <= circuits.lowerCircuit;

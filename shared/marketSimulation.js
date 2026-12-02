@@ -2,27 +2,9 @@ import { getMarketSessionFor, isMarketOpenAt } from './marketCalendar.js';
 import { computeStockSentiment } from './stockSentiment.js';
 
 /**
- * Realistic Market Simulation Engine — Geometric Brownian Motion (GBM)
- * Models price movement exactly as real stock exchanges do:
- *   dS = S × (μ·dt + σ·√dt·Z)
- * Calibrated for Groww/Zerodha-style intraday charts with 30-second ticks.
+ * Weighted human news and sentiment provide directional drift; bounded noise
+ * keeps prices moving between events without allowing large random jumps.
  */
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Unbiased pseudo-random hash [0, 1) — uses fractional part of large product.
-// Mean ≈ 0.5 (unlike Math.abs(Math.sin()) which averages 0.637 → biased up).
-// ─────────────────────────────────────────────────────────────────────────────
-function pseudoHash(seed) {
-  const x = Math.sin(seed * 9301.0 + 49297.0) * 233280.0;
-  return x - Math.floor(x); // uniform [0, 1)
-}
-
-// Box-Muller transform: converts two uniform [0,1] values → standard normal Z
-function boxMuller(u1, u2) {
-  const r = Math.sqrt(-2.0 * Math.log(Math.max(u1, 1e-10)));
-  const theta = 2.0 * Math.PI * u2;
-  return r * Math.cos(theta); // N(0,1)
-}
 
 const EVENT_IMPORTANCE_WEIGHTS = {
   LOW: 0.7,
@@ -31,6 +13,7 @@ const EVENT_IMPORTANCE_WEIGHTS = {
   CRITICAL: 2.2
 };
 const EVENT_IMPACT_HALF_LIFE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_MARKET_NOISE_PER_SECOND_PERCENT = 0.01;
 
 function formatMarketTime(timestampMs) {
   return new Intl.DateTimeFormat('en-IN', {
@@ -122,59 +105,18 @@ export function calculateEventDriftPercent(events, nowMs = Date.now(), intervalM
   return eventStrength * 0.04 * intervalScale;
 }
 
-/**
- * Calculates the % price move for a single tick using GBM.
- *
- * Calibration (30-second tick interval):
- *   Recent, weighted real-life events add directional drift. Random noise
- *   keeps the intraday movement organic.
- */
 export function calculateMarketMovePercent(
-  currentPrice,
-  referencePrice,     // today's opening price — mean-reversion anchor
   events,
-  symbol,
   nowMs = Date.now(),
   randomValue = Math.random(),
   intervalMs = 1000
 ) {
-  const current   = Number(currentPrice)  || 100;
-  const reference = Number(referencePrice) || current;
+  const boundedRandom = Math.max(0, Math.min(1, randomValue));
+  const intervalScale = Math.sqrt(Math.max(0, intervalMs) / 1000);
+  const marketNoise = (boundedRandom * 2 - 1) * MAX_MARKET_NOISE_PER_SECOND_PERCENT * intervalScale;
+  const sentimentDrift = calculateEventDriftPercent(events, nowMs, intervalMs);
 
-  // ── GBM core ──────────────────────────────────────────────────────────────
-  // σ per 30-second tick calibrated to ~2.2% daily volatility.
-  // We approximate N(0,1) from the single uniform randomValue using a simple
-  // approximation (close enough for simulation purposes).
-  const u1 = Math.max(0.001, Math.min(0.999, randomValue));
-  const u2 = Math.max(0.001, Math.min(0.999, pseudoHash(nowMs * 0.001 + symbol.length)));
-  const Z  = boxMuller(u1, u2);                 // N(0,1)
-  const intervalScale = Math.max(0, intervalMs) / 30000;
-  const sigmaTick = 0.08 * Math.sqrt(intervalScale);
-  const gbmNoise  = sigmaTick * Z;               // core random walk
-
-  // ── Momentum texture (4-min cycle) ────────────────────────────────────────
-  // Adds organic short-term trends visible at chart scale.
-  const symbolSeed = Array.from(String(symbol || '')).reduce(
-    (acc, c, i) => (acc + c.charCodeAt(0) * (i + 1) * 17) % 1000, 13
-  );
-  const tSec   = nowMs / 1000;
-  const medRad = ((tSec + symbolSeed * 13) / 240) * Math.PI * 2;
-  const momentum = (Math.sin(medRad) * 0.025 + Math.cos(medRad * 1.5) * 0.012) * intervalScale;
-
-  // ── Human-life sentiment drift (μ per tick) ───────────────────────────────
-  const mu = calculateEventDriftPercent(events, nowMs, intervalMs);
-
-  // ── Mean reversion toward today's opening ────────────────────────────────
-  // Activates when price drifts >1% from opening — creates visible oscillations.
-  // This is what makes the chart go up AND come back down organically.
-  const driftPct = ((current - reference) / reference) * 100;
-  const reversionStrength = 0.004;
-  const reversion = driftPct > 1 || driftPct < -1
-    ? Math.max(-0.08 * intervalScale, Math.min(0.08 * intervalScale, -driftPct * reversionStrength * intervalScale))
-    : 0;
-
-  const total = gbmNoise + momentum + mu + reversion;
-  return Number(total.toFixed(4));
+  return Number((marketNoise + sentimentDrift).toFixed(4));
 }
 
 /**
@@ -182,9 +124,7 @@ export function calculateMarketMovePercent(
  * Circuits are wide safety-nets for extreme life events — not daily constraints.
  */
 function getStockMarketParams(stock, nowMs = Date.now()) {
-  const currentPrice  = Number(stock.profile?.currentPrice  || 100);
   const startingPrice = Number(stock.profile?.startingPrice || stock.profile?.listingPrice || 100);
-  const symbol        = stock.profile?.symbol || 'STOCK';
 
   const { sentimentScore } = computeStockSentiment(stock);
 
@@ -192,12 +132,11 @@ function getStockMarketParams(stock, nowMs = Date.now()) {
   const circuitAnchorPrice = getDailyCircuitAnchor(stock.priceTicks, startingPrice, nowMs);
   const { upperCircuit, lowerCircuit } = getCircuitLimits(circuitAnchorPrice, upperCircuitPct, lowerCircuitPct);
 
-  return { currentPrice, startingPrice, symbol, sentimentScore, upperCircuitPct, lowerCircuitPct, circuitAnchorPrice, upperCircuit, lowerCircuit };
+  return { sentimentScore, upperCircuitPct, lowerCircuitPct, circuitAnchorPrice, upperCircuit, lowerCircuit };
 }
 
 /**
- * Simulates elapsed continuous market ticks when the server was offline.
- * Uses unbiased pseudo-random (not Math.abs(Math.sin) which averages 0.637→biased up).
+ * Simulates elapsed market ticks using only the stock's news and sentiment.
  */
 export function simulateCatchUpTicks(stock, targetNowMs = Date.now(), maxTicksToGenerate = 1200) {
   if (!stock || !stock.profile) return stock;
@@ -225,7 +164,7 @@ export function simulateCatchUpTicks(stock, targetNowMs = Date.now(), maxTicksTo
   else                                        stepMs = 2 * 1000;
 
   const marketParams = getStockMarketParams(stock, targetNowMs);
-  const { symbol, upperCircuitPct, lowerCircuitPct, startingPrice } = marketParams;
+  const { upperCircuitPct, lowerCircuitPct } = marketParams;
   let { upperCircuit, lowerCircuit } = marketParams;
   let simPrice      = Number(stock.profile.currentPrice || lastTick.price || 100);
   let currentTimeMs = lastTimeMs + stepMs;
@@ -237,22 +176,19 @@ export function simulateCatchUpTicks(stock, targetNowMs = Date.now(), maxTicksTo
       continue;
     }
 
-    // Unbiased pseudo-random pair: mean ≈ 0.5 each
-    const u1 = pseudoHash(currentTimeMs * 0.001731 + tickIndex * 127.1);
-    const u2 = pseudoHash(currentTimeMs * 0.003713 + tickIndex * 311.7);
-    const noise = calculateMarketMovePercent(simPrice, startingPrice, stock.events, symbol, currentTimeMs, u1, stepMs);
+    const noise = calculateMarketMovePercent(stock.events, currentTimeMs, Math.random(), stepMs);
 
     const rawPrice = simPrice * (1 + noise / 100);
     const hitUpper = rawPrice >= upperCircuit;
     const hitLower = rawPrice <= lowerCircuit;
-    simPrice = Number(Math.min(Math.max(rawPrice, lowerCircuit), upperCircuit).toFixed(2));
+    simPrice = Number(Math.min(Math.max(rawPrice, lowerCircuit), upperCircuit).toFixed(4));
     if (simPrice < 1.0) simPrice = 1.0;
 
     const tickLabel = hitUpper
       ? `🔒 Upper Circuit Limit Hit (+${upperCircuitPct}%)`
       : hitLower
         ? `🔒 Lower Circuit Limit Hit (-${lowerCircuitPct}%)`
-        : noise > 0.03 ? '🔥 Bullish Buying' : noise < -0.03 ? '🔻 Bearish Selling' : '⚖️ Market Fluctuation';
+        : noise > 0 ? '📈 Bullish Market Movement' : noise < 0 ? '📉 Bearish Market Movement' : '⚖️ Neutral Market Movement';
 
     stock.priceTicks.push({
       timestamp: new Date(currentTimeMs).toISOString(),
@@ -275,8 +211,7 @@ export function simulateCatchUpTicks(stock, targetNowMs = Date.now(), maxTicksTo
 }
 
 /**
- * Backfills today's intraday history with GBM ticks from the session open to now.
- * Uses unbiased pseudo-random so there's no systematic upward/downward drift.
+ * Backfills today's intraday history using only the stock's news and sentiment.
  */
 export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
   if (!stock || !stock.profile) return stock;
@@ -289,14 +224,12 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
   const historyEndMs = Math.min(targetNowMs, marketCloseMs - 1000);
 
   const todayTicks = stock.priceTicks.filter(t => new Date(t.timestamp).getTime() >= marketOpenMs);
-  if (todayTicks.length >= 120) return stock;  // already rich enough
+  if (todayTicks.length > 0) return stock;
 
   const marketParams = getStockMarketParams(stock, targetNowMs);
-  const { symbol, upperCircuitPct, lowerCircuitPct } = marketParams;
+  const { upperCircuitPct, lowerCircuitPct } = marketParams;
   let { upperCircuit, lowerCircuit } = marketParams;
-  // Start the GBM walk from the CURRENT price (not IPO startingPrice).
-  // This centers the generated chart around the actual live price so the
-  // oscillations look realistic and don't appear as a sloping line from IPO.
+  // Start from the current price so generated ticks preserve the existing level.
   const openAnchor = Number(
     stock.profile.currentPrice ||
     stock.profile.listingPrice ||
@@ -305,8 +238,6 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
   );
 
   const priorTicks         = stock.priceTicks.filter(t => new Date(t.timestamp).getTime() <  marketOpenMs);
-  const existingEventsToday = stock.priceTicks.filter(t => new Date(t.timestamp).getTime() >= marketOpenMs && t.eventId);
-
   const durationMs = historyEndMs - marketOpenMs;
   if (durationMs <= 0) return stock;
   const numSteps   = Math.min(360, Math.max(80, Math.floor(durationMs / 30000))); // ~30s per step
@@ -329,30 +260,24 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
       continue;
     }
 
-    // Unbiased pseudo-random pair
-    const u1    = pseudoHash(tMs * 0.001731 + i * 127.1);
-    const noise = calculateMarketMovePercent(currentP, openAnchor, stock.events, symbol, tMs, u1, stepMs);
+    const noise = calculateMarketMovePercent(stock.events, tMs, Math.random(), stepMs);
 
     const rawPrice = currentP * (1 + noise / 100);
     const hitUpper = rawPrice >= upperCircuit;
     const hitLower = rawPrice <= lowerCircuit;
-    currentP = Number(Math.min(Math.max(rawPrice, lowerCircuit), upperCircuit).toFixed(2));
+    currentP = Number(Math.min(Math.max(rawPrice, lowerCircuit), upperCircuit).toFixed(4));
     if (currentP < 1.0) currentP = 1.0;
 
     const label = hitUpper
       ? `🔒 Upper Circuit Limit Hit (+${upperCircuitPct}%)`
       : hitLower
         ? `🔒 Lower Circuit Limit Hit (-${lowerCircuitPct}%)`
-        : noise > 0.03 ? '🔥 Bullish Buying' : noise < -0.03 ? '🔻 Bearish Selling' : '⚖️ Market Fluctuation';
+        : noise > 0 ? '📈 Bullish Market Movement' : noise < 0 ? '📉 Bearish Market Movement' : '⚖️ Neutral Market Movement';
     generated.push({ timestamp: new Date(tMs).toISOString(), price: currentP, eventId: null, label });
     if (hitUpper || hitLower) {
       // Keep the same daily circuit band after a limit is hit.
     }
   }
-
-  // Merge existing event ticks (life events should be preserved)
-  existingEventsToday.forEach(evt => generated.push(evt));
-  generated.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
   stock.priceTicks = [...priorTicks, ...generated];
   stock.profile.currentPrice = currentP;

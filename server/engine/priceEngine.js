@@ -33,14 +33,14 @@ export function getCircuitLimitsBySentiment(basePrice, sentimentData) {
   };
 }
 
-export function calculateNewPrice(currentPrice, impactPercent, lowerCircuit, upperCircuit) {
+export function calculateNewPrice(currentPrice, impactPercent, lowerCircuit, upperCircuit, precision = 2) {
   const multiplier = 1 + (impactPercent / 100);
   const rawPrice = currentPrice * multiplier;
-  let newP = Number(rawPrice.toFixed(2));
+  let newP = Number(rawPrice.toFixed(precision));
   if (lowerCircuit !== undefined && upperCircuit !== undefined) {
     newP = Math.min(Math.max(newP, lowerCircuit), upperCircuit);
   }
-  return Math.max(newP, 1.00);
+  return Number(Math.max(newP, 1.00).toFixed(precision));
 }
 
 export function calculateSectorUpdates(currentSectors, primarySector, delta) {

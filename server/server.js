@@ -468,18 +468,14 @@ async function advanceMarket(symbol) {
       marketOpen: false
     };
   }
-  const noise = calculateMarketMovePercent(
-    profile ? profile.currentPrice : 100,
-    metrics.startingPrice,  // anchor to today's opening — price oscillates around this
-    events,
-    symbol,
-    Date.now(),
-    Math.random(),
-    1000
-  );
+  const noise = calculateMarketMovePercent(events, Date.now(), Math.random(), 1000);
 
-  const newPrice = calculateNewPrice(profile ? profile.currentPrice : 100, noise, metrics.lowerCircuit, metrics.upperCircuit);
-  let label = noise > 0.01 ? '🔥 Bullish Sentiment Buying' : noise < -0.01 ? '🔻 Bearish Market Selling' : '⚖️ Neutral Fluctuation';
+  const newPrice = calculateNewPrice(profile ? profile.currentPrice : 100, noise, metrics.lowerCircuit, metrics.upperCircuit, 4);
+  let label = noise > 0
+    ? '📈 Bullish Market Movement'
+    : noise < 0
+      ? '📉 Bearish Market Movement'
+      : '⚖️ Neutral Market Movement';
 
   if (newPrice >= metrics.upperCircuit) {
     label = `🔒 Upper Circuit Limit Hit (+${metrics.upperCircuitPct}%)`;
@@ -520,8 +516,7 @@ app.post('/api/reset', async (req, res) => {
   }
 });
 
-// Refresh today's price tick history — clears flat/corrupted market ticks and
-// regenerates them with the GBM engine. Life events are preserved.
+// Clear today's generated market ticks while preserving human life-event ticks.
 app.post('/api/ticks/refresh', async (req, res) => {
   try {
     const symbol = req.body.symbol || await DB.getActiveSymbol();
@@ -531,10 +526,7 @@ app.post('/api/ticks/refresh', async (req, res) => {
     // Read raw store to prune directly
     const { simulateCatchUpTicks, ensureRichIntradayHistory } = await import('../shared/marketSimulation.js');
     const rawStore = await DB.catchUpAllStocks(); // ensures store is loaded
-    // Use the existing DB structure — clear today's non-event ticks via internal logic
-    // by forcing ensureRichIntradayHistory to regenerate (needs todayTicks < 120 threshold)
-
-    // We expose this via a special reset path: set priceTicks to only events + yesterday
+    // Keep prior sessions and today's event ticks; remove only generated ticks from today.
     const allTicks = store;
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
@@ -550,7 +542,7 @@ app.post('/api/ticks/refresh', async (req, res) => {
     await DB.updateProfile({ currentPrice: profile?.currentPrice }, symbol);
     // Use internal DB access to overwrite priceTicks
     const result = await DB.pruneTodayTicks(symbol, keepTicks);
-    res.json({ success: true, keptTicks: keepTicks.length, message: 'Today\'s market ticks cleared — GBM will regenerate fresh history' });
+    res.json({ success: true, keptTicks: keepTicks.length, message: 'Today\'s generated ticks cleared; life-event ticks preserved' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
