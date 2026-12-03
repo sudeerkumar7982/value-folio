@@ -500,7 +500,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
   const chartData = useMemo(
     () => chartType === 'line'
       ? timeRange === '1D'
-        ? sampleMinutePoints(formattedData, xDomain)
+        ? reduceChartPoints(formattedData, 1500)
         : sampleLinePoints(formattedData, xDomain)
       : reduceChartPoints(formattedData),
     [formattedData, chartType, timeRange, xDomain]
@@ -757,7 +757,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
             // Pure Crisp Line Chart (Exact Dixon / Zerodha Style)
             <LineChart
               data={chartData}
-              margin={{ top: 15, right: 10, left: 0, bottom: 0 }}
+              margin={{ top: 6, right: 0, left: 0, bottom: 0 }}
               onMouseMove={handleMouseMove}
               onMouseLeave={handleMouseLeave}
             >
@@ -787,9 +787,9 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
                 type="linear"
                 dataKey="price"
                 stroke={strokeColor}
-                strokeWidth={2.6}
+                strokeWidth={3.2}
                 dot={false}
-                activeDot={{ r: 5, fill: strokeColor, stroke: '#D1FAE5', strokeWidth: 3 }}
+                activeDot={{ r: 4, fill: strokeColor, stroke: '#FFFFFF', strokeWidth: 2.5 }}
                 isAnimationActive={false}
               />
 
