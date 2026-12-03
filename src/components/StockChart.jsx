@@ -536,7 +536,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
 
   const minVal = priceBounds.min;
   const maxVal = priceBounds.max;
-  const rangePadding = Math.max((maxVal - minVal) * 0.12, 1.2);
+  const rangePadding = Math.max((maxVal - minVal) * 0.04, 0.4);
   const minPrice = Math.max(Number((minVal - rangePadding).toFixed(2)), 0);
   const maxPrice = Number((maxVal + rangePadding).toFixed(2));
 

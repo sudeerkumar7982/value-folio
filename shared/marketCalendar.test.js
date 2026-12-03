@@ -136,9 +136,9 @@ test('bounded market noise stays small while event sentiment adds directional bi
     sentiment: 'NEGATIVE'
   }];
 
-  assert.equal(calculateMarketMovePercent([], nowMs, 0, 1000), -0.01);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0, 1000), -0.06);
   assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000), 0);
-  assert.equal(calculateMarketMovePercent([], nowMs, 1, 1000), 0.01);
+  assert.equal(calculateMarketMovePercent([], nowMs, 1, 1000), 0.06);
   assert.ok(calculateMarketMovePercent(bullishEvent, nowMs, 0.5, 1000) > 0);
   assert.ok(calculateMarketMovePercent(bearishEvent, nowMs, 0.5, 1000) < 0);
 });
