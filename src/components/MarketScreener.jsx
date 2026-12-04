@@ -215,19 +215,19 @@ export function MarketScreener({ stocks = [], activeSymbol, onSelectStock, onOpe
                 <div className="bg-[#F7F6F1] p-3 rounded-xl border border-[#E2E0D8] space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-500 font-semibold">AI Sentiment Grade</span>
-                    {getSentimentPill(stock.sentiment, stock.sentimentScore || 70)}
+                    {getSentimentPill(stock.sentiment, stock.sentimentScore ?? 50)}
                   </div>
 
                   {/* Sentiment Bar */}
                   <div className="w-full bg-white h-2 rounded-full overflow-hidden">
                     <div
                       className={`h-full transition-all duration-500 ${
-                        (stock.sentimentScore || 70) >= 80 ? 'bg-gradient-to-r from-emerald-500 to-teal-400' :
-                        (stock.sentimentScore || 70) >= 60 ? 'bg-gradient-to-r from-blue-500 to-cyan-400' :
-                        (stock.sentimentScore || 70) >= 40 ? 'bg-gradient-to-r from-amber-500 to-yellow-400' :
+                        (stock.sentimentScore ?? 50) >= 80 ? 'bg-gradient-to-r from-emerald-500 to-teal-400' :
+                        (stock.sentimentScore ?? 50) >= 60 ? 'bg-gradient-to-r from-blue-500 to-cyan-400' :
+                        (stock.sentimentScore ?? 50) >= 40 ? 'bg-gradient-to-r from-amber-500 to-yellow-400' :
                         'bg-gradient-to-r from-rose-500 to-red-400'
                       }`}
-                      style={{ width: `${stock.sentimentScore || 70}%` }}
+                      style={{ width: `${stock.sentimentScore ?? 50}%` }}
                     ></div>
                   </div>
                 </div>

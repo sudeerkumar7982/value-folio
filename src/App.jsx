@@ -124,6 +124,25 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let refreshInFlight = false;
+    const interval = setInterval(async () => {
+      if (refreshInFlight) return;
+      refreshInFlight = true;
+
+      try {
+        const allStocks = await API.getAllStocks();
+        setStocksList(allStocks || []);
+      } catch (err) {
+        console.warn('Sentiment refresh error:', err.message);
+      } finally {
+        refreshInFlight = false;
+      }
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
     const refreshSchedule = async () => setMarketSession(await API.getMarketSchedule());
     refreshSchedule();
     const interval = setInterval(refreshSchedule, 60 * 1000);
