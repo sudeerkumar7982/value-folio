@@ -86,36 +86,33 @@ function reduceChartPoints(data, maxPoints = 6000) {
   return [...indexes].sort((a, b) => a - b).map(index => data[index]);
 }
 
-// Keep real prices for labels/tooltips while adding a stable visual-only zigzag.
-function addDisplayOnlyZigZag(data) {
-  if (data.length === 0) return data;
+function sampleMinutePrices(data) {
+  const sampled = [];
+  const openingPoint = data.find(point => point.label?.startsWith('🔔 Opening Price Baseline'));
+  if (openingPoint) sampled.push(openingPoint);
 
-  const priceBounds = data.reduce((bounds, point) => ({
-    min: Math.min(bounds.min, Number(point.price)),
-    max: Math.max(bounds.max, Number(point.price))
-  }), { min: Infinity, max: -Infinity });
-  const priceRange = priceBounds.max - priceBounds.min;
-  const amplitude = Math.min(
-    Math.max(priceRange * 0.035, 0.12),
-    Math.max(priceRange * 0.04, 0.4) * 0.75
-  );
+  let minuteKey = null;
+  let minuteClose = null;
 
-  return data.map((point, index) => {
-    let hash = 2166136261;
-    const seed = String(point.timestamp || point.timeMs);
-    for (let charIndex = 0; charIndex < seed.length; charIndex++) {
-      hash = Math.imul(hash ^ seed.charCodeAt(charIndex), 16777619);
+  data.forEach(point => {
+    if (point === openingPoint) return;
+    const timeMs = Number(point.timeMs);
+    if (!Number.isFinite(timeMs)) return;
+
+    const pointMinuteKey = Math.floor(timeMs / 60000);
+    if (minuteKey !== null && pointMinuteKey !== minuteKey) {
+      sampled.push(minuteClose);
     }
 
-    const randomValue = (hash >>> 0) / 4294967295;
-    const envelope = index === 0 || index === data.length - 1 ? 0 : 1;
-    const visualOffset = (randomValue * 2 - 1) * amplitude * envelope;
-
-    return { ...point, plotPrice: Number(point.price) + visualOffset };
+    minuteKey = pointMinuteKey;
+    minuteClose = point;
   });
+
+  if (minuteClose) sampled.push(minuteClose);
+  return sampled;
 }
 
-function sampleLinePoints(data, domain, maxPoints = 120, valueKey = 'price') {
+function sampleLinePoints(data, domain, maxPoints = 120) {
   if (data.length <= maxPoints) return data;
 
   const firstX = Number(domain?.[0] ?? data[0].timeMs);
@@ -143,8 +140,8 @@ function sampleLinePoints(data, domain, maxPoints = 120, valueKey = 'price') {
     }
 
     bucket.last = index;
-    if (Number(point[valueKey]) < Number(data[bucket.min][valueKey])) bucket.min = index;
-    if (Number(point[valueKey]) > Number(data[bucket.max][valueKey])) bucket.max = index;
+    if (point.price < data[bucket.min].price) bucket.min = index;
+    if (point.price > data[bucket.max].price) bucket.max = index;
     if (bucket.event === null && point.eventId) bucket.event = index;
   });
 
@@ -469,17 +466,12 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
     };
   }, [ticks, timeRange, profile]);
 
-  const chartData = useMemo(() => {
-    const chartSource = timeRange === '1D'
-      ? addDisplayOnlyZigZag(formattedData)
-      : formattedData.map(point => ({ ...point, plotPrice: Number(point.price) }));
-
-    return timeRange === '1D'
-      ? sampleLinePoints(chartSource, xDomain, 160, 'plotPrice')
+  const chartData = useMemo(
+    () => timeRange === '1D'
+      ? sampleMinutePrices(formattedData)
       : chartType === 'line'
-        ? sampleLinePoints(chartSource, xDomain)
-        : reduceChartPoints(chartSource);
-  },
+        ? sampleLinePoints(formattedData, xDomain)
+        : reduceChartPoints(formattedData),
     [formattedData, chartType, timeRange, xDomain]
   );
   const priceBounds = formattedData.reduce((bounds, point) => {
@@ -665,7 +657,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
               <Area
                 type="linear"
-                dataKey="plotPrice"
+                dataKey="price"
                 stroke={strokeColor}
                 strokeWidth={2.6}
                 fillOpacity={1}
@@ -676,7 +668,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               {chartData.length > 0 && (
                 <ReferenceDot
                   x={chartData[chartData.length - 1].timeMs}
-                  y={chartData[chartData.length - 1].plotPrice}
+                  y={chartData[chartData.length - 1].price}
                   r={4}
                   fill={strokeColor}
                   stroke="#FFFFFF"
@@ -712,7 +704,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               />
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
               <Bar
-                dataKey="plotPrice"
+                dataKey="price"
                 fill={strokeColor}
                 radius={[2, 2, 0, 0]}
                 isAnimationActive={false}
@@ -743,7 +735,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
 
               <Line
                 type="linear"
-                dataKey="plotPrice"
+                dataKey="price"
                 stroke={strokeColor}
                 strokeWidth={3.2}
                 dot={false}
@@ -754,7 +746,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               {chartData.length > 0 && (
                 <ReferenceDot
                   x={chartData[chartData.length - 1].timeMs}
-                  y={chartData[chartData.length - 1].plotPrice}
+                  y={chartData[chartData.length - 1].price}
                   r={4}
                   fill={strokeColor}
                   stroke="#FFFFFF"
