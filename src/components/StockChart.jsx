@@ -92,7 +92,28 @@ function sampleMinutePrices(data) {
   if (openingPoint) sampled.push(openingPoint);
 
   let minuteKey = null;
-  let minuteClose = null;
+  let minutePoints = [];
+
+  const flushMinute = () => {
+    if (minutePoints.length === 0) return;
+
+    let minIndex = 0;
+    let maxIndex = 0;
+    const indexesToKeep = new Set([0, minutePoints.length - 1]);
+
+    minutePoints.forEach((point, index) => {
+      if (point.price < minutePoints[minIndex].price) minIndex = index;
+      if (point.price > minutePoints[maxIndex].price) maxIndex = index;
+      if (point.eventId) indexesToKeep.add(index);
+    });
+
+    indexesToKeep.add(minIndex);
+    indexesToKeep.add(maxIndex);
+    [...indexesToKeep].sort((a, b) => a - b).forEach(index => {
+      sampled.push(minutePoints[index]);
+    });
+    minutePoints = [];
+  };
 
   data.forEach(point => {
     if (point === openingPoint) return;
@@ -101,14 +122,14 @@ function sampleMinutePrices(data) {
 
     const pointMinuteKey = Math.floor(timeMs / 60000);
     if (minuteKey !== null && pointMinuteKey !== minuteKey) {
-      sampled.push(minuteClose);
+      flushMinute();
     }
 
     minuteKey = pointMinuteKey;
-    minuteClose = point;
+    minutePoints.push(point);
   });
 
-  if (minuteClose) sampled.push(minuteClose);
+  flushMinute();
   return sampled;
 }
 
