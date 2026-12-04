@@ -153,21 +153,40 @@ function sampleMinutePoints(data, domain) {
   for (let minuteIndex = 0; minuteIndex < minuteCount; minuteIndex++) {
     const minuteStart = firstX + minuteIndex * minuteMs;
     const minuteEnd = minuteStart + minuteMs;
-    let minutePoint = null;
+    const minuteIndexes = [];
 
     while (dataIndex < data.length && Number(data[dataIndex].timeMs) < minuteEnd) {
-      minutePoint = data[dataIndex];
+      minuteIndexes.push(dataIndex);
       dataIndex++;
     }
 
-    if (minutePoint) lastPoint = minutePoint;
+    if (minuteIndexes.length > 0) {
+      const firstIndex = minuteIndexes[0];
+      const lastIndex = minuteIndexes[minuteIndexes.length - 1];
+      let minIndex = firstIndex;
+      let maxIndex = firstIndex;
+      const indexesToKeep = new Set([firstIndex, lastIndex]);
+
+      minuteIndexes.forEach(index => {
+        if (Number(data[index].price) < Number(data[minIndex].price)) minIndex = index;
+        if (Number(data[index].price) > Number(data[maxIndex].price)) maxIndex = index;
+        if (data[index].eventId) indexesToKeep.add(index);
+      });
+
+      indexesToKeep.add(minIndex);
+      indexesToKeep.add(maxIndex);
+      [...indexesToKeep].sort((a, b) => a - b).forEach(index => sampled.push(data[index]));
+      lastPoint = data[lastIndex];
+      continue;
+    }
+
     if (!lastPoint) continue;
 
     const minuteDate = new Date(minuteStart);
     sampled.push({
       ...lastPoint,
       timeMs: minuteStart + minuteMs / 2,
-      timestamp: minuteDate.toISOString(),
+      timestamp: new Date(minuteStart + minuteMs / 2).toISOString(),
       dateLabel: minuteDate.toLocaleTimeString('en-US', {
         hour: '2-digit',
         minute: '2-digit',
@@ -179,10 +198,8 @@ function sampleMinutePoints(data, domain) {
         timeStyle: 'short',
         timeZone: 'Asia/Kolkata'
       }),
-      ...(minutePoint ? {} : {
-        label: 'Last known price (no update this minute)',
-        eventId: null
-      })
+      label: 'Last known price (no update this minute)',
+      eventId: null
     });
   }
 
