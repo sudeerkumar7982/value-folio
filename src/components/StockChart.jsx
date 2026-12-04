@@ -86,6 +86,35 @@ function reduceChartPoints(data, maxPoints = 6000) {
   return [...indexes].sort((a, b) => a - b).map(index => data[index]);
 }
 
+// Keep real prices for labels/tooltips while adding a stable visual-only zigzag.
+function addDisplayOnlyZigZag(data) {
+  if (data.length === 0) return data;
+
+  const priceBounds = data.reduce((bounds, point) => ({
+    min: Math.min(bounds.min, Number(point.price)),
+    max: Math.max(bounds.max, Number(point.price))
+  }), { min: Infinity, max: -Infinity });
+  const priceRange = priceBounds.max - priceBounds.min;
+  const amplitude = Math.min(
+    Math.max(priceRange * 0.035, 0.12),
+    Math.max(priceRange * 0.04, 0.4) * 0.75
+  );
+
+  return data.map((point, index) => {
+    let hash = 2166136261;
+    const seed = String(point.timestamp || point.timeMs);
+    for (let charIndex = 0; charIndex < seed.length; charIndex++) {
+      hash = Math.imul(hash ^ seed.charCodeAt(charIndex), 16777619);
+    }
+
+    const randomValue = (hash >>> 0) / 4294967295;
+    const envelope = index === 0 || index === data.length - 1 ? 0 : 1;
+    const visualOffset = (randomValue * 2 - 1) * amplitude * envelope;
+
+    return { ...point, plotPrice: Number(point.price) + visualOffset };
+  });
+}
+
 function sampleLinePoints(data, domain, maxPoints = 120) {
   if (data.length <= maxPoints) return data;
 
@@ -440,12 +469,17 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
     };
   }, [ticks, timeRange, profile]);
 
-  const chartData = useMemo(
-    () => timeRange === '1D'
-      ? reduceChartPoints(formattedData)
+  const chartData = useMemo(() => {
+    const chartSource = timeRange === '1D'
+      ? addDisplayOnlyZigZag(formattedData)
+      : formattedData.map(point => ({ ...point, plotPrice: Number(point.price) }));
+
+    return timeRange === '1D'
+      ? reduceChartPoints(chartSource)
       : chartType === 'line'
-        ? sampleLinePoints(formattedData, xDomain)
-        : reduceChartPoints(formattedData),
+        ? sampleLinePoints(chartSource, xDomain)
+        : reduceChartPoints(chartSource);
+  },
     [formattedData, chartType, timeRange, xDomain]
   );
   const priceBounds = formattedData.reduce((bounds, point) => {
@@ -631,7 +665,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
               <Area
                 type="linear"
-                dataKey="price"
+                dataKey="plotPrice"
                 stroke={strokeColor}
                 strokeWidth={2.6}
                 fillOpacity={1}
@@ -642,7 +676,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               {chartData.length > 0 && (
                 <ReferenceDot
                   x={chartData[chartData.length - 1].timeMs}
-                  y={chartData[chartData.length - 1].price}
+                  y={chartData[chartData.length - 1].plotPrice}
                   r={4}
                   fill={strokeColor}
                   stroke="#FFFFFF"
@@ -678,7 +712,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               />
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
               <Bar
-                dataKey="price"
+                dataKey="plotPrice"
                 fill={strokeColor}
                 radius={[2, 2, 0, 0]}
                 isAnimationActive={false}
@@ -709,7 +743,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
 
               <Line
                 type="linear"
-                dataKey="price"
+                dataKey="plotPrice"
                 stroke={strokeColor}
                 strokeWidth={3.2}
                 dot={false}
@@ -720,7 +754,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               {chartData.length > 0 && (
                 <ReferenceDot
                   x={chartData[chartData.length - 1].timeMs}
-                  y={chartData[chartData.length - 1].price}
+                  y={chartData[chartData.length - 1].plotPrice}
                   r={4}
                   fill={strokeColor}
                   stroke="#FFFFFF"
