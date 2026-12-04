@@ -132,80 +132,6 @@ function sampleLinePoints(data, domain, maxPoints = 120) {
   return [...indexes].sort((a, b) => a - b).map(index => data[index]);
 }
 
-function sampleMinutePoints(data, domain) {
-  if (data.length === 0) return data;
-
-  const minuteMs = 60 * 1000;
-  const firstX = Number(domain?.[0] ?? data[0].timeMs);
-  const lastX = Number(data[data.length - 1].timeMs);
-  if (!Number.isFinite(firstX) || !Number.isFinite(lastX) || lastX < firstX) return data;
-
-  const minuteCount = Math.floor((lastX - firstX) / minuteMs) + 1;
-  const sampled = [];
-  let dataIndex = 0;
-  let lastPoint = null;
-
-  if (Number(data[0].timeMs) === firstX) {
-    sampled.push(data[0]);
-    lastPoint = data[0];
-  }
-
-  for (let minuteIndex = 0; minuteIndex < minuteCount; minuteIndex++) {
-    const minuteStart = firstX + minuteIndex * minuteMs;
-    const minuteEnd = minuteStart + minuteMs;
-    const minuteIndexes = [];
-
-    while (dataIndex < data.length && Number(data[dataIndex].timeMs) < minuteEnd) {
-      minuteIndexes.push(dataIndex);
-      dataIndex++;
-    }
-
-    if (minuteIndexes.length > 0) {
-      const firstIndex = minuteIndexes[0];
-      const lastIndex = minuteIndexes[minuteIndexes.length - 1];
-      let minIndex = firstIndex;
-      let maxIndex = firstIndex;
-      const indexesToKeep = new Set([firstIndex, lastIndex]);
-
-      minuteIndexes.forEach(index => {
-        if (Number(data[index].price) < Number(data[minIndex].price)) minIndex = index;
-        if (Number(data[index].price) > Number(data[maxIndex].price)) maxIndex = index;
-        if (data[index].eventId) indexesToKeep.add(index);
-      });
-
-      indexesToKeep.add(minIndex);
-      indexesToKeep.add(maxIndex);
-      [...indexesToKeep].sort((a, b) => a - b).forEach(index => sampled.push(data[index]));
-      lastPoint = data[lastIndex];
-      continue;
-    }
-
-    if (!lastPoint) continue;
-
-    const minuteDate = new Date(minuteStart);
-    sampled.push({
-      ...lastPoint,
-      timeMs: minuteStart + minuteMs / 2,
-      timestamp: new Date(minuteStart + minuteMs / 2).toISOString(),
-      dateLabel: minuteDate.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-        timeZone: 'Asia/Kolkata'
-      }),
-      fullDate: minuteDate.toLocaleString('en-US', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'Asia/Kolkata'
-      }),
-      label: 'Last known price (no update this minute)',
-      eventId: null
-    });
-  }
-
-  return sampled;
-}
-
 function getYearGraphPriceBounds(ticks, profile) {
   const nowMs = Date.now();
   const windowStartMs = nowMs - 365 * 24 * 60 * 60 * 1000;
@@ -516,7 +442,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
 
   const chartData = useMemo(
     () => timeRange === '1D'
-      ? sampleMinutePoints(formattedData, xDomain)
+      ? reduceChartPoints(formattedData)
       : chartType === 'line'
         ? sampleLinePoints(formattedData, xDomain)
         : reduceChartPoints(formattedData),
