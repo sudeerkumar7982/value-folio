@@ -13,8 +13,8 @@ const EVENT_IMPORTANCE_WEIGHTS = {
   CRITICAL: 2.2
 };
 const EVENT_IMPACT_HALF_LIFE_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_MARKET_NOISE_PER_SECOND_PERCENT = 0.06;
-const MAX_SENTIMENT_SCORE_DRIFT_PER_SECOND_PERCENT = 0.0002;
+const MAX_MARKET_NOISE_PER_SECOND_PERCENT = 0.0005;
+const MAX_SENTIMENT_SCORE_DRIFT_PER_SECOND_PERCENT = 0.001;
 
 function formatMarketTime(timestampMs) {
   return new Intl.DateTimeFormat('en-IN', {
@@ -103,7 +103,7 @@ export function calculateEventDriftPercent(events, nowMs = Date.now(), intervalM
 
   if (totalWeight === 0) return 0;
   const eventStrength = Math.max(-1, Math.min(1, weightedImpact / totalWeight));
-  return eventStrength * 0.04 * intervalScale;
+  return eventStrength * 0.12 * intervalScale;
 }
 
 export function calculateMarketMovePercent(

@@ -136,11 +136,13 @@ test('bounded market noise stays small while event sentiment adds directional bi
     sentiment: 'NEGATIVE'
   }];
 
-  assert.equal(calculateMarketMovePercent([], nowMs, 0, 1000), -0.06);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0, 1000), -0.0005);
   assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000), 0);
-  assert.equal(calculateMarketMovePercent([], nowMs, 1, 1000), 0.06);
+  assert.equal(calculateMarketMovePercent([], nowMs, 1, 1000), 0.0005);
   assert.ok(calculateMarketMovePercent(bullishEvent, nowMs, 0.5, 1000) > 0);
   assert.ok(calculateMarketMovePercent(bearishEvent, nowMs, 0.5, 1000) < 0);
+  assert.ok(calculateMarketMovePercent(bullishEvent, nowMs, 0, 1000) > 0);
+  assert.ok(calculateMarketMovePercent(bearishEvent, nowMs, 1, 1000) < 0);
 });
 
 test('sentiment score adds sustained directional drift alongside event impact', () => {
@@ -153,8 +155,10 @@ test('sentiment score adds sustained directional drift alongside event impact', 
   }];
 
   assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 50), 0);
-  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 100), 0.0002);
-  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 0), -0.0002);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 100), 0.001);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 0), -0.001);
+  assert.ok(calculateMarketMovePercent([], nowMs, 0, 1000, 97) > 0);
+  assert.ok(calculateMarketMovePercent([], nowMs, 1, 1000, 3) < 0);
   assert.ok(calculateMarketMovePercent(event, nowMs, 0.5, 1000, 100) >
     calculateMarketMovePercent(event, nowMs, 0.5, 1000, 50));
 });
