@@ -115,7 +115,7 @@ function addDisplayOnlyZigZag(data) {
   });
 }
 
-function sampleLinePoints(data, domain, maxPoints = 120) {
+function sampleLinePoints(data, domain, maxPoints = 120, valueKey = 'price') {
   if (data.length <= maxPoints) return data;
 
   const firstX = Number(domain?.[0] ?? data[0].timeMs);
@@ -143,8 +143,8 @@ function sampleLinePoints(data, domain, maxPoints = 120) {
     }
 
     bucket.last = index;
-    if (point.price < data[bucket.min].price) bucket.min = index;
-    if (point.price > data[bucket.max].price) bucket.max = index;
+    if (Number(point[valueKey]) < Number(data[bucket.min][valueKey])) bucket.min = index;
+    if (Number(point[valueKey]) > Number(data[bucket.max][valueKey])) bucket.max = index;
     if (bucket.event === null && point.eventId) bucket.event = index;
   });
 
@@ -475,7 +475,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
       : formattedData.map(point => ({ ...point, plotPrice: Number(point.price) }));
 
     return timeRange === '1D'
-      ? reduceChartPoints(chartSource)
+      ? sampleLinePoints(chartSource, xDomain, 160, 'plotPrice')
       : chartType === 'line'
         ? sampleLinePoints(chartSource, xDomain)
         : reduceChartPoints(chartSource);
