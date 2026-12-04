@@ -498,11 +498,11 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
   }, [ticks, timeRange, profile]);
 
   const chartData = useMemo(
-    () => chartType === 'line'
-      ? timeRange === '1D'
-        ? reduceChartPoints(formattedData, 1500)
-        : sampleLinePoints(formattedData, xDomain)
-      : reduceChartPoints(formattedData),
+    () => timeRange === '1D'
+      ? sampleMinutePoints(formattedData, xDomain)
+      : chartType === 'line'
+        ? sampleLinePoints(formattedData, xDomain)
+        : reduceChartPoints(formattedData),
     [formattedData, chartType, timeRange, xDomain]
   );
   const priceBounds = formattedData.reduce((bounds, point) => {
@@ -618,7 +618,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
                   ? getMarketStatus().specialSession
                     ? 'Muhurat session • 2:20 PM – 3:30 PM IST'
                     : 'Pre-opening • 9:00 AM – 9:15 AM • NSE session • 9:15 AM – 3:30 PM IST'
-                  : 'Weekday closing prices'} • {formattedData.length} chart data points
+                  : 'Weekday closing prices'} • {chartData.length} chart data points
               </span>
             )}
           </div>
