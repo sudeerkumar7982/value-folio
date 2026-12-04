@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   ResponsiveContainer, LineChart, Line, AreaChart, Area, BarChart, Bar,
-  XAxis, YAxis, Tooltip, ReferenceLine, ReferenceDot
+  XAxis, YAxis, Tooltip, ReferenceDot
 } from 'recharts';
 import { Bell, Bookmark, Link2, SlidersHorizontal, Check, RefreshCw } from 'lucide-react';
 import {
@@ -703,12 +703,6 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
                 tickFormatter={(val) => `₹${val}`}
               />
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
-              <ReferenceLine
-                y={openingPrice}
-                stroke="#CBD5E1"
-                strokeDasharray="4 4"
-                strokeWidth={1}
-              />
               <Area
                 type="linear"
                 dataKey="price"
@@ -757,12 +751,6 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
                 tickFormatter={(val) => `₹${val}`}
               />
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
-              <ReferenceLine
-                y={openingPrice}
-                stroke="#CBD5E1"
-                strokeDasharray="4 4"
-                strokeWidth={1}
-              />
               <Bar
                 dataKey="price"
                 fill={strokeColor}
@@ -792,13 +780,6 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
                 tickFormatter={(val) => `₹${val}`}
               />
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
-
-              <ReferenceLine
-                y={openingPrice}
-                stroke="#CBD5E1"
-                strokeDasharray="4 4"
-                strokeWidth={1}
-              />
 
               <Line
                 type="linear"
