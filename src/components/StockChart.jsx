@@ -659,7 +659,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               />
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
               <Area
-                type="linear"
+                type="monotone"
                 dataKey="price"
                 stroke={strokeColor}
                 strokeWidth={2.6}
@@ -737,7 +737,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
 
               <Line
-                type="linear"
+                type="monotone"
                 dataKey="price"
                 stroke={strokeColor}
                 strokeWidth={3.2}
