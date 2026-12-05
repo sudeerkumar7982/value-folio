@@ -1,21 +1,37 @@
-export function sampleLatestPerMinute(points) {
-  const latestByMinute = new Map();
+export function sampleMinutePriceRange(points) {
+  const buckets = new Map();
 
   points.forEach(point => {
     const timestampMs = Date.parse(point.timestamp);
-    if (!Number.isFinite(timestampMs)) return;
+    const price = Number(point.price);
+    if (!Number.isFinite(timestampMs) || !Number.isFinite(price)) return;
 
     const minuteStartMs = Math.floor(timestampMs / 60000) * 60000;
-    const current = latestByMinute.get(minuteStartMs);
-    if (!current || timestampMs >= current.timestampMs) {
-      latestByMinute.set(minuteStartMs, { point, timestampMs });
-    }
+    const bucket = buckets.get(minuteStartMs) || [];
+    bucket.push({ point, timestampMs, price });
+    buckets.set(minuteStartMs, bucket);
   });
 
-  return [...latestByMinute.entries()]
+  const sampled = [];
+  [...buckets.entries()]
     .sort(([minuteA], [minuteB]) => minuteA - minuteB)
-    .map(([minuteStartMs, { point }]) => ({
-      ...point,
-      timestamp: new Date(minuteStartMs).toISOString()
-    }));
+    .forEach(([, bucket]) => {
+      let lowIndex = 0;
+      let highIndex = 0;
+      const indexesToKeep = new Set([0, bucket.length - 1]);
+
+      bucket.forEach((sample, index) => {
+        if (sample.price < bucket[lowIndex].price) lowIndex = index;
+        if (sample.price > bucket[highIndex].price) highIndex = index;
+        if (sample.point.eventId) indexesToKeep.add(index);
+      });
+
+      indexesToKeep.add(lowIndex);
+      indexesToKeep.add(highIndex);
+      [...indexesToKeep]
+        .sort((indexA, indexB) => bucket[indexA].timestampMs - bucket[indexB].timestampMs)
+        .forEach(index => sampled.push(bucket[index].point));
+    });
+
+  return sampled;
 }

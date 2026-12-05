@@ -10,7 +10,7 @@ import {
   getTradingSessionsBetween,
   isMarketOpenAt
 } from '../../shared/marketCalendar.js';
-import { sampleLatestPerMinute } from '../../shared/minuteSampling.js';
+import { sampleMinutePriceRange } from '../../shared/minuteSampling.js';
 
 // ── Custom Crosshair Vertical Cursor ──
 const CrosshairCursor = ({ points, height, top }) => {
@@ -89,15 +89,14 @@ function reduceChartPoints(data, maxPoints = 6000) {
 
 function sampleMinutePrices(data) {
   const openingPoint = data.find(point => point.label?.startsWith('🔔 Opening Price Baseline'));
-  const minutePoints = sampleLatestPerMinute(data.filter(point => point !== openingPoint));
+  const minutePoints = sampleMinutePriceRange(data.filter(point => point !== openingPoint));
   const sampled = openingPoint ? [openingPoint] : [];
 
   minutePoints.forEach(point => {
-    const timeMs = Date.parse(point.timestamp);
+    const timeMs = Number(point.timeMs);
     const date = new Date(timeMs);
     sampled.push({
       ...point,
-      timeMs,
       dateLabel: date.toLocaleTimeString('en-US', {
         hour: '2-digit',
         minute: '2-digit',
@@ -659,7 +658,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               />
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
               <Area
-                type="monotone"
+                type="linear"
                 dataKey="price"
                 stroke={strokeColor}
                 strokeWidth={2.6}
@@ -737,7 +736,7 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
 
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="price"
                 stroke={strokeColor}
                 strokeWidth={3.2}
