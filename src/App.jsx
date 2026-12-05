@@ -13,9 +13,42 @@ import { MarketDepth } from './components/MarketDepth.jsx';
 import { PortfolioModal } from './components/PortfolioModal.jsx';
 import { Activity, ShieldCheck, Flame, TrendingUp, TrendingDown, Plus, BarChart2, DollarSign, Rocket, Trash2, Clock } from 'lucide-react';
 import { API, getApiBaseUrl } from './utils/api.js';
-import { getMarketStatus } from '../shared/marketCalendar.js';
+import { getMarketStatus, isWeekend } from '../shared/marketCalendar.js';
 
 export default function App() {
+  const [weekendMaintenance, setWeekendMaintenance] = useState(() => isWeekend());
+
+  useEffect(() => {
+    const updateMaintenanceStatus = () => setWeekendMaintenance(isWeekend());
+    const interval = setInterval(updateMaintenanceStatus, 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  if (weekendMaintenance) return <WeekendMaintenance />;
+  return <AppContent />;
+}
+
+function WeekendMaintenance() {
+  return (
+    <main className="min-h-screen bg-[#F7F6F1] flex items-center justify-center px-6 py-12 font-['Plus_Jakarta_Sans',sans-serif]">
+      <section className="w-full max-w-lg rounded-3xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm sm:p-12">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+          <Clock className="h-8 w-8" />
+        </div>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-600">Scheduled weekend maintenance</p>
+        <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">ValueFolio is under maintenance</h1>
+        <p className="mt-4 text-sm leading-6 text-slate-500">
+          The site is unavailable on Saturdays and Sundays while we perform scheduled maintenance.
+        </p>
+        <div className="mt-8 rounded-xl bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600">
+          We’ll be back on Monday • India Standard Time
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function AppContent() {
   const [activeTab, setActiveTab] = useState('DASHBOARD'); // DASHBOARD, IPO_HUB, WATCHLIST
   const [activeSymbol, setActiveSymbol] = useState('');
   const [data, setData] = useState(null);

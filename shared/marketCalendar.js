@@ -120,6 +120,11 @@ export function isTradingDay(timestampMs = Date.now()) {
   return SPECIAL_SESSIONS.has(dateKey) || (weekday !== 0 && weekday !== 6 && !holidays.has(dateKey));
 }
 
+export function isWeekend(timestampMs = Date.now()) {
+  const { weekday } = getExchangeDate(timestampMs);
+  return weekday === 0 || weekday === 6;
+}
+
 export function getUpcomingTradingHoliday(timestampMs = Date.now()) {
   const { year, month, day, minutes } = getExchangeDate(timestampMs);
   if (minutes < HOLIDAY_NOTICE_START_MINUTES) return null;

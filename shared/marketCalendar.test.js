@@ -12,6 +12,7 @@ import {
   getMarketSessionFor,
   getMarketStatus,
   getTradingSessionsBetween,
+  isWeekend,
   isMarketOpenAt,
   isTradingDay
 } from './marketCalendar.js';
@@ -190,6 +191,12 @@ test('market is closed on weekends and NSE trading holidays', () => {
     { date: '2026-03-03', holiday: 'Holi' }
   );
   assert.equal(getMarketStatus(Date.parse('2026-03-03T12:00:00+05:30')).holiday, 'Holi');
+});
+
+test('weekend detection follows India Standard Time', () => {
+  assert.equal(isWeekend(Date.parse('2026-03-07T00:00:00+05:30')), true);
+  assert.equal(isWeekend(Date.parse('2026-03-08T23:59:59+05:30')), true);
+  assert.equal(isWeekend(Date.parse('2026-03-09T00:00:00+05:30')), false);
 });
 
 test('Diwali Muhurat trading overrides the Sunday holiday only for its special session', () => {
