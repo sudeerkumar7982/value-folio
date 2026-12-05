@@ -10,6 +10,7 @@ import {
   getTradingSessionsBetween,
   isMarketOpenAt
 } from '../../shared/marketCalendar.js';
+import { sampleLatestPerMinute } from '../../shared/minuteSampling.js';
 
 // ── Custom Crosshair Vertical Cursor ──
 const CrosshairCursor = ({ points, height, top }) => {
@@ -87,49 +88,30 @@ function reduceChartPoints(data, maxPoints = 6000) {
 }
 
 function sampleMinutePrices(data) {
-  const sampled = [];
   const openingPoint = data.find(point => point.label?.startsWith('🔔 Opening Price Baseline'));
-  if (openingPoint) sampled.push(openingPoint);
+  const minutePoints = sampleLatestPerMinute(data.filter(point => point !== openingPoint));
+  const sampled = openingPoint ? [openingPoint] : [];
 
-  let minuteKey = null;
-  let minutePoints = [];
-
-  const flushMinute = () => {
-    if (minutePoints.length === 0) return;
-
-    let minIndex = 0;
-    let maxIndex = 0;
-    const indexesToKeep = new Set([0, minutePoints.length - 1]);
-
-    minutePoints.forEach((point, index) => {
-      if (point.price < minutePoints[minIndex].price) minIndex = index;
-      if (point.price > minutePoints[maxIndex].price) maxIndex = index;
-      if (point.eventId) indexesToKeep.add(index);
+  minutePoints.forEach(point => {
+    const timeMs = Date.parse(point.timestamp);
+    const date = new Date(timeMs);
+    sampled.push({
+      ...point,
+      timeMs,
+      dateLabel: date.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: 'Asia/Kolkata'
+      }),
+      fullDate: date.toLocaleString('en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Asia/Kolkata'
+      })
     });
-
-    indexesToKeep.add(minIndex);
-    indexesToKeep.add(maxIndex);
-    [...indexesToKeep].sort((a, b) => a - b).forEach(index => {
-      sampled.push(minutePoints[index]);
-    });
-    minutePoints = [];
-  };
-
-  data.forEach(point => {
-    if (point === openingPoint) return;
-    const timeMs = Number(point.timeMs);
-    if (!Number.isFinite(timeMs)) return;
-
-    const pointMinuteKey = Math.floor(timeMs / 60000);
-    if (minuteKey !== null && pointMinuteKey !== minuteKey) {
-      flushMinute();
-    }
-
-    minuteKey = pointMinuteKey;
-    minutePoints.push(point);
   });
 
-  flushMinute();
   return sampled;
 }
 

@@ -4,6 +4,7 @@ import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip
 } from 'recharts';
 import { API } from '../utils/api.js';
+import { sampleLatestPerMinute } from '../../shared/minuteSampling.js';
 
 const TIME_RANGES = ['1D', '1W', '1M', '3M', '6M', '1Y', '3Y', '5Y', 'All'];
 const QTY_PRESETS = [1, 5, 10];
@@ -90,7 +91,10 @@ export function TradingExchange({ isOpen, onClose, profile, priceTicks = [], onT
 
   const filteredTicks = getFilteredTicks();
 
-  const chartData = filteredTicks.map((tick, i) => {
+  const chartTicks = timeRange === '1D'
+    ? sampleLatestPerMinute(filteredTicks)
+    : filteredTicks;
+  const chartData = chartTicks.map((tick, i) => {
     const d = new Date(tick.timestamp);
     let label;
     if (timeRange === '1D') {
