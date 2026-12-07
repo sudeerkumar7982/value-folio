@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addSmallLineGaps,
   extendIntradayTimelineToSessionEnd,
   sampleMinutePriceRange
 } from './minuteSampling.js';
@@ -39,4 +40,18 @@ test('does not add another endpoint when data already reaches session close', ()
   const points = [{ timeMs: 200, timestamp: '1970-01-01T00:00:00.200Z', price: 100 }];
 
   assert.equal(extendIntradayTimelineToSessionEnd(points, 200), points);
+});
+
+test('adds small null gaps without dropping price ticks', () => {
+  const points = [
+    { timeMs: 100, timestamp: '1970-01-01T00:00:00.100Z', price: 100 },
+    { timeMs: 200, timestamp: '1970-01-01T00:00:00.200Z', price: 101 },
+    { timeMs: 300, timestamp: '1970-01-01T00:00:00.300Z', price: 102 },
+    { timeMs: 400, timestamp: '1970-01-01T00:00:00.400Z', price: 101 }
+  ];
+
+  const result = addSmallLineGaps(points, 2);
+
+  assert.deepEqual(result.map(point => point.price), [100, 101, null, 102, 101]);
+  assert.equal(result[2].timeMs, 250);
 });

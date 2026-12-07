@@ -56,3 +56,38 @@ export function extendIntradayTimelineToSessionEnd(points, sessionEndMs) {
     }
   ];
 }
+
+export function addSmallLineGaps(points, gapEvery = 50) {
+  if (!Number.isInteger(gapEvery) || gapEvery < 1) return points;
+
+  const gapped = [];
+  let plottedPointCount = 0;
+  let previousPricePoint = null;
+
+  points.forEach(point => {
+    if (point.price === null || !Number.isFinite(Number(point.price))) {
+      gapped.push(point);
+      return;
+    }
+
+    const previousTimeMs = Number(previousPricePoint?.timeMs);
+    const currentTimeMs = Number(point.timeMs);
+    if (previousPricePoint && plottedPointCount > 0 &&
+        plottedPointCount % gapEvery === 0 &&
+        Number.isFinite(previousTimeMs) && currentTimeMs > previousTimeMs) {
+      const gapTimeMs = (previousTimeMs + currentTimeMs) / 2;
+      gapped.push({
+        timeMs: gapTimeMs,
+        timestamp: new Date(gapTimeMs).toISOString(),
+        price: null,
+        eventId: null
+      });
+    }
+
+    gapped.push(point);
+    previousPricePoint = point;
+    plottedPointCount += 1;
+  });
+
+  return gapped;
+}

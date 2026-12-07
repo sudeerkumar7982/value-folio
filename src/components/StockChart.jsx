@@ -12,6 +12,7 @@ import {
   isMarketOpenAt
 } from '../../shared/marketCalendar.js';
 import {
+  addSmallLineGaps,
   extendIntradayTimelineToSessionEnd,
   sampleMinutePriceRange
 } from '../../shared/minuteSampling.js';
@@ -485,11 +486,19 @@ export function StockChart({
   }, [ticks, timeRange, profile, nowMs]);
 
   const chartData = useMemo(
-    () => timeRange === '1D'
-      ? extendIntradayTimelineToSessionEnd(sampleMinutePrices(formattedData), xDomain[1])
-      : chartType === 'line'
+    () => {
+      if (timeRange === '1D') {
+        const sessionData = extendIntradayTimelineToSessionEnd(
+          sampleMinutePrices(formattedData),
+          xDomain[1]
+        );
+        return chartType === 'line' ? addSmallLineGaps(sessionData) : sessionData;
+      }
+
+      return chartType === 'line'
         ? sampleLinePoints(formattedData, xDomain)
-        : reduceChartPoints(formattedData),
+        : reduceChartPoints(formattedData);
+    },
     [formattedData, chartType, timeRange, xDomain]
   );
   const latestChartPoint = [...chartData].reverse().find(point => point.price !== null);
@@ -684,6 +693,12 @@ export function StockChart({
                 tickLine={false}
                 axisLine={false}
               />
+              <ReferenceLine
+                y={openingPrice}
+                stroke="#94A3B8"
+                strokeDasharray="4 4"
+                strokeOpacity={0.7}
+              />
               <YAxis
                 orientation="right"
                 domain={[minPrice, maxPrice]}
@@ -698,7 +713,7 @@ export function StockChart({
                 type="linear"
                 dataKey="price"
                 stroke={strokeColor}
-                strokeWidth={2.6}
+                strokeWidth={1.6}
                 fillOpacity={1}
                 fill="url(#stockAreaGradient)"
                 dot={false}
@@ -732,6 +747,12 @@ export function StockChart({
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
+              />
+              <ReferenceLine
+                y={openingPrice}
+                stroke="#94A3B8"
+                strokeDasharray="4 4"
+                strokeOpacity={0.7}
               />
               <YAxis
                 orientation="right"
@@ -773,14 +794,21 @@ export function StockChart({
                 tickFormatter={(val) => `₹${val}`}
               />
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
+              <ReferenceLine
+                y={openingPrice}
+                stroke="#94A3B8"
+                strokeDasharray="4 4"
+                strokeOpacity={0.7}
+              />
 
               <Line
                 type="linear"
                 dataKey="price"
                 stroke={strokeColor}
-                strokeWidth={3.2}
+                strokeWidth={1.6}
                 dot={false}
                 activeDot={{ r: 4, fill: strokeColor, stroke: '#FFFFFF', strokeWidth: 2.5 }}
+                connectNulls={false}
                 isAnimationActive={false}
               />
 
