@@ -668,6 +668,7 @@ export function StockChart({
                 type="number"
                 dataKey="timeMs"
                 domain={xDomain}
+                allowDataOverflow={timeRange === '1D'}
                 tickFormatter={xFormatter}
                 stroke="#94A3B8"
                 fontSize={11}
@@ -716,6 +717,7 @@ export function StockChart({
                 type="number"
                 dataKey="timeMs"
                 domain={xDomain}
+                allowDataOverflow={timeRange === '1D'}
                 tickFormatter={xFormatter}
                 stroke="#94A3B8"
                 fontSize={11}
@@ -751,6 +753,7 @@ export function StockChart({
                 type="number"
                 dataKey="timeMs"
                 domain={xDomain}
+                allowDataOverflow={timeRange === '1D'}
                 tickFormatter={xFormatter}
                 hide
               />
