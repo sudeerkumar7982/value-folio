@@ -80,11 +80,19 @@ test('regenerates only the current session while preserving prior and life-event
     tick => Date.parse(tick.timestamp) >= Date.parse('2026-03-04T03:45:00.000Z')
   );
   const marketPrices = sessionTicks.filter(tick => !tick.eventId).map(tick => tick.price);
+  const marketChanges = marketPrices.slice(1).map((price, index) =>
+    Math.sign(price - marketPrices[index])
+  );
+  const reversals = marketChanges.slice(1).filter(
+    (change, index) => change !== marketChanges[index]
+  ).length;
 
   assert.ok(stock.priceTicks.includes(priorClose));
   assert.ok(stock.priceTicks.includes(lifeEvent));
   assert.ok(!stock.priceTicks.some(tick => String(tick.eventId).startsWith('circuit-reset-')));
   assert.equal(marketPrices[0], priorClose.price);
+  assert.ok(Math.max(...marketPrices) - Math.min(...marketPrices) > 1.2);
+  assert.ok(reversals > marketChanges.length * 0.8);
   assert.ok(marketPrices[2] > marketPrices[1]);
   assert.notEqual(marketPrices[marketPrices.length - 1], 140);
   assert.equal(stock.profile.currentPrice, marketPrices[marketPrices.length - 1]);

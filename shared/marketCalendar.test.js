@@ -123,7 +123,7 @@ test('event impact drives movement even when the sentiment label disagrees', () 
   assert.equal(calculateEventDriftPercent(neutralImpact, nowMs, 1000), 0);
 });
 
-test('bounded market noise stays small while event sentiment adds directional bias', () => {
+test('market noise creates visible movement while event sentiment adds directional bias', () => {
   const nowMs = Date.UTC(2026, 0, 1);
   const bullishEvent = [{
     impactPercent: 25,
@@ -137,9 +137,9 @@ test('bounded market noise stays small while event sentiment adds directional bi
     sentiment: 'NEGATIVE'
   }];
 
-  assert.equal(calculateMarketMovePercent([], nowMs, 0, 1000), -0.04);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0, 1000), -0.25);
   assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000), 0);
-  assert.equal(calculateMarketMovePercent([], nowMs, 1, 1000), 0.04);
+  assert.equal(calculateMarketMovePercent([], nowMs, 1, 1000), 0.25);
   assert.ok(calculateMarketMovePercent(bullishEvent, nowMs, 0.5, 1000) > 0);
   assert.ok(calculateMarketMovePercent(bearishEvent, nowMs, 0.5, 1000) < 0);
 });

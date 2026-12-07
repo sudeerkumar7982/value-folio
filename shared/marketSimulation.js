@@ -2,8 +2,8 @@ import { getMarketSessionFor, isMarketOpenAt } from './marketCalendar.js';
 import { computeStockSentiment } from './stockSentiment.js';
 
 /**
- * Weighted human news and sentiment provide directional drift; bounded noise
- * keeps prices moving between events without allowing large random jumps.
+ * Weighted human news and sentiment provide directional drift; stronger bounded
+ * noise keeps simulated intraday prices visibly volatile between events.
  */
 
 const EVENT_IMPORTANCE_WEIGHTS = {
@@ -13,7 +13,7 @@ const EVENT_IMPORTANCE_WEIGHTS = {
   CRITICAL: 2.2
 };
 const EVENT_IMPACT_HALF_LIFE_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_MARKET_NOISE_PER_SECOND_PERCENT = 0.04;
+const MAX_MARKET_NOISE_PER_SECOND_PERCENT = 0.25;
 const MAX_SENTIMENT_SCORE_DRIFT_PER_SECOND_PERCENT = 0.001;
 
 function formatMarketTime(timestampMs) {
