@@ -232,8 +232,13 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
   if (targetNowMs < marketOpenMs) return stock;
   const historyEndMs = Math.min(targetNowMs, marketCloseMs - 1000);
 
-  const todayTicks = stock.priceTicks.filter(t => new Date(t.timestamp).getTime() >= marketOpenMs);
-  if (todayTicks.length > 0) return stock;
+  const hasSessionMarketTicks = stock.priceTicks.some(tick => {
+    const timestamp = Date.parse(tick.timestamp);
+    return timestamp >= marketOpenMs &&
+      timestamp <= historyEndMs &&
+      (!tick.eventId || String(tick.eventId).startsWith('circuit-reset-'));
+  });
+  if (hasSessionMarketTicks) return stock;
 
   const marketParams = getStockMarketParams(stock, targetNowMs);
   const { upperCircuitPct, lowerCircuitPct, sentimentScore } = marketParams;
@@ -246,7 +251,15 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
     100
   );
 
-  const priorTicks         = stock.priceTicks.filter(t => new Date(t.timestamp).getTime() <  marketOpenMs);
+  const preservedTicks = stock.priceTicks.filter(tick => {
+    const timestamp = Date.parse(tick.timestamp);
+    return timestamp < marketOpenMs ||
+      timestamp >= marketCloseMs ||
+      (timestamp >= marketOpenMs &&
+        timestamp <= historyEndMs &&
+        tick.eventId &&
+        !String(tick.eventId).startsWith('circuit-reset-'));
+  });
   const durationMs = historyEndMs - marketOpenMs;
   if (durationMs <= 0) return stock;
   const numSteps   = Math.min(360, Math.max(80, Math.floor(durationMs / 30000))); // ~30s per step
@@ -288,8 +301,46 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
     }
   }
 
-  stock.priceTicks = [...priorTicks, ...generated];
+  stock.priceTicks = [...preservedTicks, ...generated].sort(
+    (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)
+  );
   stock.profile.currentPrice = currentP;
 
   return stock;
+}
+
+export function regenerateRichIntradayHistory(stock, targetNowMs = Date.now()) {
+  if (!stock || !stock.profile || !Array.isArray(stock.priceTicks)) return stock;
+
+  const session = getMarketSessionFor(targetNowMs);
+  if (!session || targetNowMs < session.marketOpen) return stock;
+
+  const preservedTicks = stock.priceTicks.filter(
+    tick => Date.parse(tick.timestamp) < session.marketOpen
+      || Date.parse(tick.timestamp) >= session.marketClose
+  );
+  const priorTicks = preservedTicks.filter(
+    tick => Date.parse(tick.timestamp) < session.marketOpen
+  );
+  const priorClose = [...priorTicks].reverse().find(
+    tick => Number.isFinite(Number(tick.price))
+  );
+  const openingPrice = Number(
+    priorClose?.price ||
+    stock.profile.listingPrice ||
+    stock.profile.startingPrice ||
+    stock.profile.currentPrice ||
+    100
+  );
+  const sessionEventTicks = stock.priceTicks.filter(tick => {
+    const timestamp = Date.parse(tick.timestamp);
+    return timestamp >= session.marketOpen &&
+      timestamp <= targetNowMs &&
+      tick.eventId &&
+      !String(tick.eventId).startsWith('circuit-reset-');
+  });
+
+  stock.priceTicks = [...preservedTicks, ...sessionEventTicks];
+  stock.profile.currentPrice = openingPrice;
+  return ensureRichIntradayHistory(stock, targetNowMs);
 }

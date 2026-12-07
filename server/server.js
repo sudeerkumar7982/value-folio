@@ -3,8 +3,16 @@ import cors from 'cors';
 import { DB, computeStockSentiment } from './db/database.js';
 import { analyzeLifeEvent } from './ai/sentimentEngine.js';
 import { calculateNewPrice, calculateSectorUpdates, computeStockMetrics } from './engine/priceEngine.js';
-import { calculateMarketMovePercent } from '../shared/marketSimulation.js';
-import { getMarketStatus, isMarketOpenAt, setTradingHolidays } from '../shared/marketCalendar.js';
+import {
+  calculateMarketMovePercent,
+  regenerateRichIntradayHistory
+} from '../shared/marketSimulation.js';
+import {
+  getMarketSessionFor,
+  getMarketStatus,
+  isMarketOpenAt,
+  setTradingHolidays
+} from '../shared/marketCalendar.js';
 
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -520,29 +528,59 @@ app.post('/api/reset', async (req, res) => {
 app.post('/api/ticks/refresh', async (req, res) => {
   try {
     const symbol = req.body.symbol || await DB.getActiveSymbol();
-    const store  = await DB.getPriceTicks(symbol); // triggers catchUpStoreStocks via readStore
+    const nowMs = Date.now();
+    const session = getMarketSessionFor(nowMs);
+    if (!session || nowMs < session.marketOpen) {
+      return res.status(409).json({ error: 'There is no active trading session to refresh.' });
+    }
+
     const profile = await DB.getProfile(symbol);
+    if (!profile) return res.status(404).json({ error: `Stock ${symbol} not found.` });
 
-    // Read raw store to prune directly
-    const { simulateCatchUpTicks, ensureRichIntradayHistory } = await import('../shared/marketSimulation.js');
-    const rawStore = await DB.catchUpAllStocks(); // ensures store is loaded
-    // Keep prior sessions and today's event ticks; remove only generated ticks from today.
-    const allTicks = store;
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
-    const keepTicks = allTicks.filter(t => {
-      const ts = new Date(t.timestamp).getTime();
-      // Keep: (a) ticks from before today, (b) real life event ticks from today (not circuit-reset)
-      const isToday = ts >= todayStart;
-      const isRealEvent = t.eventId && !String(t.eventId).startsWith('circuit-reset');
-      return !isToday || isRealEvent;
+    const allTicks = await DB.getPriceTicks(symbol);
+    const priorTicks = allTicks.filter(tick => Date.parse(tick.timestamp) < session.marketOpen);
+    const priorClose = [...priorTicks].reverse().find(
+      tick => Number.isFinite(Number(tick.price))
+    );
+    const openingPrice = Number(
+      priorClose?.price ||
+      profile.listingPrice ||
+      profile.startingPrice ||
+      profile.currentPrice ||
+      100
+    );
+    const eventTicks = allTicks.filter(tick => {
+      const timestamp = Date.parse(tick.timestamp);
+      return timestamp >= session.marketOpen &&
+        timestamp < session.marketClose &&
+        tick.eventId &&
+        !String(tick.eventId).startsWith('circuit-reset-');
     });
+    const stock = {
+      profile: { ...profile, currentPrice: openingPrice },
+      priceTicks: [...priorTicks, ...eventTicks],
+      events: await DB.getEvents(symbol)
+    };
 
-    // Write the pruned ticks back
-    await DB.updateProfile({ currentPrice: profile?.currentPrice }, symbol);
-    // Use internal DB access to overwrite priceTicks
-    const result = await DB.pruneTodayTicks(symbol, keepTicks);
-    res.json({ success: true, keptTicks: keepTicks.length, message: 'Today\'s generated ticks cleared; life-event ticks preserved' });
+    regenerateRichIntradayHistory(stock, nowMs);
+    await DB.replaceGeneratedSessionTicks(
+      symbol,
+      session.marketOpen,
+      session.marketClose,
+      stock.priceTicks,
+      stock.profile.currentPrice
+    );
+    res.json({
+      success: true,
+      updatedTicks: stock.priceTicks.filter(tick => {
+        const timestamp = Date.parse(tick.timestamp);
+        return timestamp >= session.marketOpen &&
+          timestamp < session.marketClose &&
+          !tick.eventId;
+      }).length,
+      currentPrice: stock.profile.currentPrice,
+      message: "Today's simulated history was regenerated; prior sessions and life-event ticks were preserved."
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

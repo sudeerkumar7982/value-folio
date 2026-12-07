@@ -239,7 +239,7 @@ async function dbDeleteAllTicks(symbol) {
 }
 
 /** Batch-insert many ticks for a symbol (used during migration and refresh). */
-async function dbInsertManyTicks(symbol, ticks) {
+async function insertManyTicks(queryable, symbol, ticks) {
   if (!ticks || ticks.length === 0) return;
   const rows = ticks.map(tick => ({
     timestamp: tick.timestamp,
@@ -247,7 +247,7 @@ async function dbInsertManyTicks(symbol, ticks) {
     eventId: tick.eventId || null,
     label: tick.label || ''
   }));
-  await pool.query(
+  await queryable.query(
     `INSERT INTO price_ticks (symbol, timestamp, price, event_id, label)
      SELECT $1, tick.timestamp, tick.price, tick."eventId", tick.label
        FROM jsonb_to_recordset($2::jsonb)
@@ -255,6 +255,10 @@ async function dbInsertManyTicks(symbol, ticks) {
      ON CONFLICT DO NOTHING`,
     [symbol, JSON.stringify(rows)]
   );
+}
+
+async function dbInsertManyTicks(symbol, ticks) {
+  return insertManyTicks(pool, symbol, ticks);
 }
 
 // ── File-mode helpers ─────────────────────────────────────────────────────────
@@ -1180,6 +1184,70 @@ const dbMethods = {
       await writeStoreNow(store);
       return stock.priceTicks;
     }
+  },
+
+  replaceGeneratedSessionTicks: async (symbol, sessionStartMs, sessionEndMs, priceTicks, currentPrice) => {
+    const store = await readStore();
+    const sym = symbol || store.activeSymbol;
+    const stock = store.stocks[sym];
+    if (!stock) throw new Error('Stock not found');
+    const sortedTicks = [...priceTicks].sort(
+      (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)
+    );
+
+    if (pool) {
+      await waitForTickFlush();
+      pendingDbTicks[sym] = (pendingDbTicks[sym] || []).filter(tick => {
+        const timestamp = Date.parse(tick.timestamp);
+        return timestamp < sessionStartMs ||
+          timestamp >= sessionEndMs ||
+          (tick.eventId && !String(tick.eventId).startsWith('circuit-reset-'));
+      });
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `DELETE FROM price_ticks
+            WHERE symbol = $1
+              AND timestamp >= $2
+              AND timestamp < $3
+              AND (event_id IS NULL OR event_id LIKE 'circuit-reset-%')`,
+          [sym, new Date(sessionStartMs).toISOString(), new Date(sessionEndMs).toISOString()]
+        );
+        await insertManyTicks(
+          client,
+          sym,
+          sortedTicks.filter(tick =>
+            Date.parse(tick.timestamp) >= sessionStartMs &&
+            Date.parse(tick.timestamp) < sessionEndMs &&
+            !tick.eventId
+          )
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+
+      pendingDbTicks[sym] = (pendingDbTicks[sym] || []).filter(tick => {
+        const timestamp = Date.parse(tick.timestamp);
+        return timestamp < sessionStartMs ||
+          timestamp >= sessionEndMs ||
+          (tick.eventId && !String(tick.eventId).startsWith('circuit-reset-'));
+      });
+      tickCache[sym] = sortedTicks;
+      marketTickCounts[sym] = sortedTicks.filter(tick => !tick.eventId).length;
+      cacheSeedDone[sym] = true;
+    } else {
+      stock.priceTicks = sortedTicks;
+    }
+
+    stock.profile.currentPrice = Number(currentPrice);
+    await writeStoreNow(store);
+    return sortedTicks;
   },
 
   resetData: async () => {
