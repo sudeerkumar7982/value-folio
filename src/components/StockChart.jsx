@@ -693,12 +693,14 @@ export function StockChart({
                 tickLine={false}
                 axisLine={false}
               />
-              <ReferenceLine
-                y={openingPrice}
-                stroke="#94A3B8"
-                strokeDasharray="4 4"
-                strokeOpacity={0.7}
-              />
+              {timeRange === '1D' && (
+                <ReferenceLine
+                  y={openingPrice}
+                  stroke="#94A3B8"
+                  strokeDasharray="4 4"
+                  strokeOpacity={0.7}
+                />
+              )}
               <YAxis
                 orientation="right"
                 domain={[minPrice, maxPrice]}
@@ -748,12 +750,14 @@ export function StockChart({
                 tickLine={false}
                 axisLine={false}
               />
-              <ReferenceLine
-                y={openingPrice}
-                stroke="#94A3B8"
-                strokeDasharray="4 4"
-                strokeOpacity={0.7}
-              />
+              {timeRange === '1D' && (
+                <ReferenceLine
+                  y={openingPrice}
+                  stroke="#94A3B8"
+                  strokeDasharray="4 4"
+                  strokeOpacity={0.7}
+                />
+              )}
               <YAxis
                 orientation="right"
                 domain={[minPrice, maxPrice]}
@@ -794,12 +798,14 @@ export function StockChart({
                 tickFormatter={(val) => `₹${val}`}
               />
               <Tooltip cursor={<CrosshairCursor />} content={<ChartHoverTooltip />} />
-              <ReferenceLine
-                y={openingPrice}
-                stroke="#94A3B8"
-                strokeDasharray="4 4"
-                strokeOpacity={0.7}
-              />
+              {timeRange === '1D' && (
+                <ReferenceLine
+                  y={openingPrice}
+                  stroke="#94A3B8"
+                  strokeDasharray="4 4"
+                  strokeOpacity={0.7}
+                />
+              )}
 
               <Line
                 type="linear"
