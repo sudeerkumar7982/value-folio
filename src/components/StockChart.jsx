@@ -161,8 +161,7 @@ function sampleLinePoints(data, domain, maxPoints = 120) {
   return [...indexes].sort((a, b) => a - b).map(index => data[index]);
 }
 
-function getYearGraphPriceBounds(ticks, profile) {
-  const nowMs = Date.now();
+function getYearGraphPriceBounds(ticks, profile, nowMs) {
   const windowStartMs = nowMs - 365 * 24 * 60 * 60 * 1000;
   const profileListingMs = Date.parse(profile?.createdAt || '');
   const startMs = Number.isFinite(profileListingMs)
@@ -206,6 +205,12 @@ export function StockChart({
   const [showTerminal, setShowTerminal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const ticks = useMemo(() => {
     if (priceTicks && priceTicks.length > 0) {
@@ -221,12 +226,12 @@ export function StockChart({
   }, [priceTicks, profile, symbol]);
 
   const yearGraphBounds = useMemo(
-    () => getYearGraphPriceBounds(ticks, profile),
-    [ticks, profile]
+    () => getYearGraphPriceBounds(ticks, profile, nowMs),
+    [ticks, profile, nowMs]
   );
 
   const { formattedData, openingPrice, xDomain, xFormatter } = useMemo(() => {
-    const now = new Date();
+    const now = new Date(nowMs);
     const sortedTicks = [...ticks].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
     const profileListingMs = Date.parse(profile?.createdAt || '');
     const firstTickMs = sortedTicks.length > 0 ? Date.parse(sortedTicks[0].timestamp) : NaN;
@@ -474,7 +479,7 @@ export function StockChart({
       xDomain: [0, Math.max(dataPoints.length - 1, 1)],
       xFormatter: val => dateLabels[Math.min(Math.max(Math.round(Number(val)), 0), dateLabels.length - 1)] || ''
     };
-  }, [ticks, timeRange, profile]);
+  }, [ticks, timeRange, profile, nowMs]);
 
   const chartData = useMemo(
     () => timeRange === '1D'
