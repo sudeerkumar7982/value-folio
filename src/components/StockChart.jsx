@@ -358,15 +358,11 @@ export function StockChart({
         });
       }
 
-      const chartEndMs = isMarketOpenAt(now.getTime())
-        ? Math.max(dataPoints[dataPoints.length - 1]?.timeMs ?? sessionStartMs, sessionStartMs + 60_000)
-        : sessionEndMs;
-
       return {
         formattedData: dataPoints,
         openingPrice: openPrice,
         xDomain: sessionStartMs < sessionEndMs
-          ? [sessionStartMs, Math.min(chartEndMs, sessionEndMs)]
+          ? [sessionStartMs, sessionEndMs]
           : [sessionEndMs, sessionEndMs + 1],
         xFormatter: (val) => new Date(val).toLocaleTimeString('en-US', {
           hour: '2-digit',
