@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   ResponsiveContainer, LineChart, Line, AreaChart, Area, BarChart, Bar,
-  XAxis, YAxis, Tooltip, ReferenceDot
+  XAxis, YAxis, Tooltip, ReferenceDot, ReferenceLine
 } from 'recharts';
 import { Bell, Bookmark, Link2, SlidersHorizontal, Check, RefreshCw } from 'lucide-react';
 import { API } from '../utils/api.js';
