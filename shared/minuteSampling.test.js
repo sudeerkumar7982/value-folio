@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sampleMinutePriceRange } from './minuteSampling.js';
+import {
+  extendIntradayTimelineToSessionEnd,
+  sampleMinutePriceRange
+} from './minuteSampling.js';
 
 test('samples minute highs and lows without discarding minute-level price movement', () => {
   const points = [
@@ -19,4 +22,21 @@ test('samples minute highs and lows without discarding minute-level price moveme
     points[3],
     points[4]
   ]);
+});
+
+test('extends the intraday axis to session close without plotting a future price', () => {
+  const points = [{ timeMs: 100, timestamp: '1970-01-01T00:00:00.100Z', price: 100 }];
+
+  const result = extendIntradayTimelineToSessionEnd(points, 200);
+
+  assert.equal(result.length, 2);
+  assert.equal(result[1].timeMs, 200);
+  assert.equal(result[1].price, null);
+  assert.equal(points.length, 1);
+});
+
+test('does not add another endpoint when data already reaches session close', () => {
+  const points = [{ timeMs: 200, timestamp: '1970-01-01T00:00:00.200Z', price: 100 }];
+
+  assert.equal(extendIntradayTimelineToSessionEnd(points, 200), points);
 });

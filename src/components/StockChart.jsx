@@ -11,7 +11,10 @@ import {
   getTradingSessionsBetween,
   isMarketOpenAt
 } from '../../shared/marketCalendar.js';
-import { sampleMinutePriceRange } from '../../shared/minuteSampling.js';
+import {
+  extendIntradayTimelineToSessionEnd,
+  sampleMinutePriceRange
+} from '../../shared/minuteSampling.js';
 
 // ── Custom Crosshair Vertical Cursor ──
 const CrosshairCursor = ({ points, height, top }) => {
@@ -483,12 +486,13 @@ export function StockChart({
 
   const chartData = useMemo(
     () => timeRange === '1D'
-      ? sampleMinutePrices(formattedData)
+      ? extendIntradayTimelineToSessionEnd(sampleMinutePrices(formattedData), xDomain[1])
       : chartType === 'line'
         ? sampleLinePoints(formattedData, xDomain)
         : reduceChartPoints(formattedData),
     [formattedData, chartType, timeRange, xDomain]
   );
+  const latestChartPoint = [...chartData].reverse().find(point => point.price !== null);
   const priceBounds = formattedData.reduce((bounds, point) => {
     if (point.price === null || Number.isNaN(point.price)) return bounds;
     bounds.min = Math.min(bounds.min, point.price);
@@ -700,10 +704,10 @@ export function StockChart({
                 dot={false}
                 isAnimationActive={false}
               />
-              {chartData.length > 0 && (
+              {latestChartPoint && (
                 <ReferenceDot
-                  x={chartData[chartData.length - 1].timeMs}
-                  y={chartData[chartData.length - 1].price}
+                  x={latestChartPoint.timeMs}
+                  y={latestChartPoint.price}
                   r={4}
                   fill={strokeColor}
                   stroke="#FFFFFF"
@@ -780,10 +784,10 @@ export function StockChart({
                 isAnimationActive={false}
               />
 
-              {chartData.length > 0 && (
+              {latestChartPoint && (
                 <ReferenceDot
-                  x={chartData[chartData.length - 1].timeMs}
-                  y={chartData[chartData.length - 1].price}
+                  x={latestChartPoint.timeMs}
+                  y={latestChartPoint.price}
                   r={4}
                   fill={strokeColor}
                   stroke="#FFFFFF"

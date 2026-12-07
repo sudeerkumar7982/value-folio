@@ -35,3 +35,24 @@ export function sampleMinutePriceRange(points) {
 
   return sampled;
 }
+
+export function extendIntradayTimelineToSessionEnd(points, sessionEndMs) {
+  const lastPoint = points[points.length - 1];
+  const lastTimeMs = Number(lastPoint?.timeMs);
+
+  if (!lastPoint || !Number.isFinite(sessionEndMs) ||
+      !Number.isFinite(lastTimeMs) || lastTimeMs >= sessionEndMs) {
+    return points;
+  }
+
+  return [
+    ...points,
+    {
+      timeMs: sessionEndMs,
+      timestamp: new Date(sessionEndMs).toISOString(),
+      price: null,
+      eventId: null,
+      label: 'Session End'
+    }
+  ];
+}
