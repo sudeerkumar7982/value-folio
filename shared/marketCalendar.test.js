@@ -89,6 +89,7 @@ test('real-life event impact drives rally strength and circuit bands remain unch
   assert.equal(calculateEventDriftPercent([], nowMs, 1000), 0);
   assert.ok(calculateEventDriftPercent(strongBullishEvent, nowMs, 30000) >
     calculateEventDriftPercent([{ ...strongBullishEvent[0], impactPercent: 3 }], nowMs, 30000));
+  assert.equal(calculateEventDriftPercent(strongBullishEvent, nowMs, 30000), 0.02);
   assert.equal(calculateEventDriftPercent([{
     ...strongBullishEvent[0],
     postedAt: new Date(nowMs + 1).toISOString()
@@ -137,9 +138,9 @@ test('market noise creates visible movement while event sentiment adds direction
     sentiment: 'NEGATIVE'
   }];
 
-  assert.equal(calculateMarketMovePercent([], nowMs, 0, 1000), -0.25);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0, 1000), -0.15);
   assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000), 0);
-  assert.equal(calculateMarketMovePercent([], nowMs, 1, 1000), 0.25);
+  assert.equal(calculateMarketMovePercent([], nowMs, 1, 1000), 0.15);
   assert.ok(calculateMarketMovePercent(bullishEvent, nowMs, 0.5, 1000) > 0);
   assert.ok(calculateMarketMovePercent(bearishEvent, nowMs, 0.5, 1000) < 0);
 });
@@ -154,8 +155,8 @@ test('sentiment score adds sustained directional drift alongside event impact', 
   }];
 
   assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 50), 0);
-  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 100), 0.001);
-  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 0), -0.001);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 100), 0.0002);
+  assert.equal(calculateMarketMovePercent([], nowMs, 0.5, 1000, 0), -0.0002);
   assert.ok(calculateMarketMovePercent([], nowMs, 0, 1000, 97) < 0);
   assert.ok(calculateMarketMovePercent([], nowMs, 1, 1000, 97) > 0);
   assert.ok(calculateMarketMovePercent([], nowMs, 0, 30000, 100) < 0);

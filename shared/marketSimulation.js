@@ -2,7 +2,7 @@ import { getMarketSessionFor, isMarketOpenAt } from './marketCalendar.js';
 import { computeStockSentiment } from './stockSentiment.js';
 
 /**
- * Weighted human news and sentiment provide directional drift; stronger bounded
+ * Weighted human news and sentiment provide gentle directional drift; bounded
  * noise keeps simulated intraday prices visibly volatile between events.
  */
 
@@ -13,8 +13,8 @@ const EVENT_IMPORTANCE_WEIGHTS = {
   CRITICAL: 2.2
 };
 const EVENT_IMPACT_HALF_LIFE_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_MARKET_NOISE_PER_SECOND_PERCENT = 0.25;
-const MAX_SENTIMENT_SCORE_DRIFT_PER_SECOND_PERCENT = 0.001;
+const MAX_MARKET_NOISE_PER_SECOND_PERCENT = 0.15;
+const MAX_SENTIMENT_SCORE_DRIFT_PER_SECOND_PERCENT = 0.0002;
 
 function formatMarketTime(timestampMs) {
   return new Intl.DateTimeFormat('en-IN', {
@@ -103,7 +103,7 @@ export function calculateEventDriftPercent(events, nowMs = Date.now(), intervalM
 
   if (totalWeight === 0) return 0;
   const eventStrength = Math.max(-1, Math.min(1, weightedImpact / totalWeight));
-  return eventStrength * 0.12 * intervalScale;
+  return eventStrength * 0.02 * intervalScale;
 }
 
 export function calculateMarketMovePercent(
@@ -264,8 +264,18 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
   if (durationMs <= 0) return stock;
   const numSteps   = Math.min(360, Math.max(80, Math.floor(durationMs / 30000))); // ~30s per step
   const stepMs     = Math.floor(durationMs / numSteps);
+  const sessionEventTicks = stock.priceTicks
+    .filter(tick => {
+      const timestamp = Date.parse(tick.timestamp);
+      return timestamp >= marketOpenMs &&
+        timestamp <= historyEndMs &&
+        tick.eventId &&
+        !String(tick.eventId).startsWith('circuit-reset-');
+    })
+    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
 
   let currentP    = openAnchor;
+  let nextEventIndex = 0;
   const generated  = [];
 
   for (let i = 0; i <= numSteps; i++) {
@@ -281,6 +291,23 @@ export function ensureRichIntradayHistory(stock, targetNowMs = Date.now()) {
       });
       continue;
     }
+
+    let eventAtCurrentTime = false;
+    while (
+      nextEventIndex < sessionEventTicks.length &&
+      Date.parse(sessionEventTicks[nextEventIndex].timestamp) <= tMs
+    ) {
+      const eventTick = sessionEventTicks[nextEventIndex];
+      const eventTimestamp = Date.parse(eventTick.timestamp);
+      const eventPrice = Number(eventTick.price);
+      if (Number.isFinite(eventPrice) && eventPrice > 0) {
+        currentP = Math.min(Math.max(eventPrice, lowerCircuit), upperCircuit);
+      }
+      eventAtCurrentTime = eventAtCurrentTime || eventTimestamp === tMs;
+      nextEventIndex++;
+    }
+
+    if (eventAtCurrentTime) continue;
 
     const noise = calculateMarketMovePercent(stock.events, tMs, Math.random(), stepMs, sentimentScore);
 

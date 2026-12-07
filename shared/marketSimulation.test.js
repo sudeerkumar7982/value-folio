@@ -97,3 +97,79 @@ test('regenerates only the current session while preserving prior and life-event
   assert.notEqual(marketPrices[marketPrices.length - 1], 140);
   assert.equal(stock.profile.currentPrice, marketPrices[marketPrices.length - 1]);
 });
+
+test('regenerated prices continue from preserved life-event prices', () => {
+  const eventTick = {
+    timestamp: '2026-03-04T04:00:00.000Z',
+    price: 105,
+    eventId: 'event-1'
+  };
+  const stock = {
+    profile: { listingPrice: 100, startingPrice: 100, currentPrice: 140 },
+    priceTicks: [{
+      timestamp: '2026-03-03T10:00:00.000Z',
+      price: 100,
+      eventId: null
+    }, eventTick],
+    events: []
+  };
+  const originalRandom = Math.random;
+  Math.random = () => 0.5;
+
+  try {
+    regenerateRichIntradayHistory(stock, Date.parse('2026-03-04T04:15:00.000Z'));
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  const followingMarketTick = stock.priceTicks.find(tick =>
+    !tick.eventId && Date.parse(tick.timestamp) > Date.parse(eventTick.timestamp)
+  );
+  assert.equal(followingMarketTick.price, eventTick.price);
+  assert.equal(stock.profile.currentPrice, eventTick.price);
+});
+
+test('strong bullish sentiment does not flatten the intraday graph at upper circuit', () => {
+  const stock = {
+    profile: { listingPrice: 119, startingPrice: 119, currentPrice: 119 },
+    priceTicks: [{
+      timestamp: '2026-03-03T10:00:00.000Z',
+      price: 119,
+      eventId: null
+    }],
+    events: [{
+      impactPercent: 35,
+      sentiment: 'POSITIVE',
+      importance: 'CRITICAL',
+      postedAt: '2026-03-04T03:45:00.000Z'
+    }]
+  };
+  const originalRandom = Math.random;
+  let seed = 123456789;
+  Math.random = () => {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  try {
+    ensureRichIntradayHistory(stock, Date.parse('2026-03-04T06:15:00.000Z'));
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  const prices = stock.priceTicks
+    .filter(tick => Date.parse(tick.timestamp) >= Date.parse('2026-03-04T03:45:00.000Z'))
+    .map(tick => tick.price);
+  const changes = prices.slice(1).map((price, index) =>
+    Math.sign(price - prices[index])
+  );
+  const reversals = changes.slice(1).filter(
+    (change, index) => change !== changes[index]
+  ).length;
+  const upperCircuit = 119 * 1.2;
+  const upperCircuitTicks = prices.filter(price => price >= upperCircuit).length;
+
+  assert.ok(Math.max(...prices) - Math.min(...prices) > 5);
+  assert.ok(reversals > changes.length * 0.3);
+  assert.ok(upperCircuitTicks < prices.length * 0.05);
+});
