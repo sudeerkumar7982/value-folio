@@ -423,6 +423,19 @@ export const API = {
     return data;
   },
 
+  refreshTodayHistory: async (symbol) => {
+    const response = await apiFetch('/api/ticks/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || `Unable to refresh today's graph (${response.status}).`);
+    }
+    return result;
+  },
+
   getEvents: async (symbol = null) => {
     try {
       const symQuery = symbol ? `?symbol=${symbol}` : '';

@@ -4,6 +4,7 @@ import {
   XAxis, YAxis, Tooltip, ReferenceDot
 } from 'recharts';
 import { Bell, Bookmark, Link2, SlidersHorizontal, Check, RefreshCw } from 'lucide-react';
+import { API } from '../utils/api.js';
 import {
   getMarketSessionFor,
   getMarketStatus,
@@ -192,12 +193,19 @@ function getYearGraphPriceBounds(ticks, profile) {
   return { high, low };
 }
 
-export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
+export function StockChart({
+  priceTicks = [],
+  profile,
+  metrics,
+  symbol = '',
+  onHistoryRefresh = () => {}
+}) {
   const [timeRange, setTimeRange] = useState('1D');
   const [chartType, setChartType] = useState('line'); // 'line', 'area', 'bar'
   const [hoverData, setHoverData] = useState(null);
   const [showTerminal, setShowTerminal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const ticks = useMemo(() => {
     if (priceTicks && priceTicks.length > 0) {
@@ -542,6 +550,25 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleRefreshToday = async () => {
+    if (refreshing || !activeSymbol) return;
+    const confirmed = window.confirm(
+      `Regenerate today's simulated price history for ${activeSymbol}? Earlier sessions and life-event ticks will be preserved.`
+    );
+    if (!confirmed) return;
+
+    setRefreshing(true);
+    try {
+      const result = await API.refreshTodayHistory(activeSymbol);
+      await onHistoryRefresh();
+      window.alert(`Today's graph was refreshed with ${result.updatedTicks} price ticks.`);
+    } catch (error) {
+      window.alert(`Unable to refresh today's graph: ${error.message}`);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
     <div className="bg-white border border-[#E5E7EB] rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-4 font-['Plus_Jakarta_Sans',sans-serif] select-none">
 
@@ -808,6 +835,17 @@ export function StockChart({ priceTicks = [], profile, metrics, symbol = '' }) {
 
         {/* Chart View Toggle & Terminal Button */}
         <div className="flex items-center space-x-2 text-xs">
+          {timeRange === '1D' && (
+            <button
+              onClick={handleRefreshToday}
+              disabled={refreshing}
+              title="Regenerate today's simulated 1D price history"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-slate-400 disabled:cursor-wait disabled:opacity-60 text-slate-700 bg-white shadow-xs transition-all flex items-center space-x-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{refreshing ? 'Refreshing' : 'Reset today'}</span>
+            </button>
+          )}
           
           {/* Multi-Colored Bars Icon Button (Candlestick / Line / Area Toggle) */}
           <button
