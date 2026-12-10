@@ -721,7 +721,7 @@ export function StockChart({
                 type="linear"
                 dataKey="price"
                 stroke={strokeColor}
-                strokeWidth={1.6}
+                strokeWidth={2.1}
                 fillOpacity={1}
                 fill="url(#stockAreaGradient)"
                 dot={false}
@@ -817,7 +817,7 @@ export function StockChart({
                 type="linear"
                 dataKey="price"
                 stroke={strokeColor}
-                strokeWidth={1.6}
+                strokeWidth={2.1}
                 dot={false}
                 activeDot={{ r: 4, fill: strokeColor, stroke: '#FFFFFF', strokeWidth: 2.5 }}
                 connectNulls={false}
