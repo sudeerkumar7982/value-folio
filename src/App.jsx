@@ -376,11 +376,21 @@ function AppContent() {
             <div className="grid grid-cols-2 gap-2 text-sm sm:min-w-[430px]">
               <div className="rounded-xl border border-blue-100 bg-white/80 p-3">
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Pre-opening</div>
-                <div className="mt-1 font-bold text-slate-800">9:00 AM – 9:15 AM</div>
+                <div className="mt-1 font-bold text-slate-800">
+                  {localMarketSession.date >= '2026-12-11' ? '9:00 AM – 9:08 AM' : '9:00 AM – 9:15 AM'}
+                </div>
               </div>
+              {localMarketSession.date >= '2026-12-11' && (
+                <div className="rounded-xl border border-blue-100 bg-white/80 p-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Opening price</div>
+                  <div className="mt-1 font-bold text-slate-800">9:09 AM</div>
+                </div>
+              )}
               <div className="rounded-xl border border-blue-100 bg-white/80 p-3">
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Trading session</div>
-                <div className="mt-1 font-bold text-slate-800">9:15 AM – 3:30 PM</div>
+                <div className="mt-1 font-bold text-slate-800">
+                  {localMarketSession.date >= '2026-12-11' ? '9:15 AM – 3:40 PM' : '9:15 AM – 3:30 PM'}
+                </div>
               </div>
             </div>
           </section>

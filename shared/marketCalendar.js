@@ -4,6 +4,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PRE_OPEN_MINUTES = 9 * 60;
 const MARKET_OPEN_MINUTES = 9 * 60 + 15;
 const MARKET_CLOSE_MINUTES = 15 * 60 + 30;
+const NEW_MARKET_TIMINGS_EFFECTIVE_DATE = '2026-12-11';
+const NEW_OPENING_PRICE_MINUTES = 9 * 60 + 9;
+const NEW_MARKET_CLOSE_MINUTES = 15 * 60 + 40;
 const HOLIDAY_NOTICE_START_MINUTES = 20 * 60;
 const SPECIAL_SESSIONS = new Map([
   ['2026-11-08', {
@@ -58,8 +61,10 @@ function getExchangeDate(timestampMs) {
 
 function getSessionBounds(dateParts) {
   const specialSession = SPECIAL_SESSIONS.get(dateParts.dateKey);
+  const usesNewRegularTimings = dateParts.dateKey >= NEW_MARKET_TIMINGS_EFFECTIVE_DATE;
   const openMinutes = specialSession?.marketOpenMinutes ?? MARKET_OPEN_MINUTES;
-  const closeMinutes = specialSession?.marketCloseMinutes ?? MARKET_CLOSE_MINUTES;
+  const closeMinutes = specialSession?.marketCloseMinutes ??
+    (usesNewRegularTimings ? NEW_MARKET_CLOSE_MINUTES : MARKET_CLOSE_MINUTES);
   const marketOpen = Date.UTC(
     dateParts.year,
     dateParts.month,
@@ -85,6 +90,8 @@ function getSessionTimes(dateParts) {
   const specialSession = SPECIAL_SESSIONS.get(dateParts.dateKey);
   const preOpeningStartMinutes = specialSession?.preOpeningStartMinutes ?? PRE_OPEN_MINUTES;
   const marketOpenMinutes = specialSession?.marketOpenMinutes ?? MARKET_OPEN_MINUTES;
+  const usesNewRegularTimings = !specialSession &&
+    dateParts.dateKey >= NEW_MARKET_TIMINGS_EFFECTIVE_DATE;
 
   const atMinutes = minutes => new Date(Date.UTC(
     dateParts.year,
@@ -98,6 +105,13 @@ function getSessionTimes(dateParts) {
     preOpeningStartsAt: atMinutes(preOpeningStartMinutes),
     preOpeningEndsAt: atMinutes(marketOpenMinutes)
   };
+  if (usesNewRegularTimings) {
+    return {
+      ...sessionTimes,
+      preOpeningEndsAt: atMinutes(NEW_OPENING_PRICE_MINUTES),
+      openingPriceAt: atMinutes(NEW_OPENING_PRICE_MINUTES)
+    };
+  }
   if (!specialSession) return sessionTimes;
 
   return {
@@ -145,8 +159,11 @@ export function isMarketOpenAt(timestampMs = Date.now()) {
   if (!specialSession && (exchangeDate.weekday === 0 || exchangeDate.weekday === 6 || holidays.has(exchangeDate.dateKey))) {
     return false;
   }
+  const usesNewRegularTimings = !specialSession &&
+    exchangeDate.dateKey >= NEW_MARKET_TIMINGS_EFFECTIVE_DATE;
   const openMinutes = specialSession?.marketOpenMinutes ?? MARKET_OPEN_MINUTES;
-  const closeMinutes = specialSession?.marketCloseMinutes ?? MARKET_CLOSE_MINUTES;
+  const closeMinutes = specialSession?.marketCloseMinutes ??
+    (usesNewRegularTimings ? NEW_MARKET_CLOSE_MINUTES : MARKET_CLOSE_MINUTES);
   return exchangeDate.minutes >= openMinutes && exchangeDate.minutes < closeMinutes;
 }
 
@@ -160,12 +177,17 @@ export function getMarketStatus(timestampMs = Date.now()) {
   const preOpeningStartsAt = sessionTimes.preOpeningStartsAt
     ? Date.parse(sessionTimes.preOpeningStartsAt)
     : null;
+  const openingPriceAt = sessionTimes.openingPriceAt
+    ? Date.parse(sessionTimes.openingPriceAt)
+    : null;
   const sessionPhase = !tradingDay
     ? 'closed'
     : marketOpenNow
       ? 'market-open'
       : preOpeningStartsAt !== null && timestampMs >= preOpeningStartsAt && timestampMs < marketOpen
-        ? 'pre-opening'
+        ? openingPriceAt !== null && timestampMs >= openingPriceAt
+          ? 'opening-price'
+          : 'pre-opening'
         : 'closed';
 
   return {

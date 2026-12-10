@@ -23,6 +23,29 @@ test('market opens and closes at the specified IST times', () => {
   assert.equal(isMarketOpenAt(Date.parse('2026-03-04T10:00:00.000Z')), false);
 });
 
+test('new market timings apply from 2026-12-11 onward', () => {
+  const preOpen = Date.parse('2026-12-11T03:30:00.000Z');
+  const preOpenEnd = Date.parse('2026-12-11T03:38:59.999Z');
+  const openingPrice = Date.parse('2026-12-11T03:39:00.000Z');
+  const beforeTrading = Date.parse('2026-12-11T03:44:59.999Z');
+  const tradingOpen = Date.parse('2026-12-11T03:45:00.000Z');
+  const beforeClose = Date.parse('2026-12-11T10:09:59.999Z');
+  const tradingClose = Date.parse('2026-12-11T10:10:00.000Z');
+
+  assert.equal(getMarketStatus(preOpen).sessionPhase, 'pre-opening');
+  assert.equal(getMarketStatus(preOpenEnd).sessionPhase, 'pre-opening');
+  assert.equal(getMarketStatus(openingPrice).sessionPhase, 'opening-price');
+  assert.equal(getMarketStatus(beforeTrading).sessionPhase, 'opening-price');
+  assert.equal(getMarketStatus(tradingOpen).sessionPhase, 'market-open');
+  assert.equal(isMarketOpenAt(openingPrice), false);
+  assert.equal(isMarketOpenAt(beforeClose), true);
+  assert.equal(isMarketOpenAt(tradingClose), false);
+  assert.equal(getMarketStatus(openingPrice).openingPriceAt, '2026-12-11T03:39:00.000Z');
+  assert.equal(getMarketStatus(openingPrice).preOpeningStartsAt, '2026-12-11T03:30:00.000Z');
+  assert.equal(getMarketStatus(openingPrice).preOpeningEndsAt, '2026-12-11T03:39:00.000Z');
+  assert.equal(getMarketStatus(openingPrice).closesAt, '2026-12-11T10:10:00.000Z');
+});
+
 test('regular weekday pre-opening runs from 9:00 to 9:15 IST without live trading', () => {
   const beforePreOpen = Date.parse('2026-03-04T03:29:59.999Z');
   const preOpen = Date.parse('2026-03-04T03:30:00.000Z');

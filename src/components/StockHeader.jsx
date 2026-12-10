@@ -34,6 +34,8 @@ export default function StockHeader({
       ? 'LIVE TICK'
       : marketSession?.sessionPhase === 'pre-opening'
         ? 'PRE-OPENING'
+        : marketSession?.sessionPhase === 'opening-price'
+          ? 'OPENING PRICE'
         : 'MARKET CLOSED';
 
   // Nav tabs

@@ -258,7 +258,11 @@ export function StockChart({
           return { marketOpen: Date.parse(status.opensAt), marketClose: Date.parse(status.closesAt) };
         })();
       const sessionEndMs = session.marketClose;
-      const sessionStartMs = Math.max(session.marketOpen, listingTimeMs);
+      const currentStatus = getMarketStatus(now.getTime());
+      const openingPriceMs = currentStatus.openingPriceAt
+        ? Date.parse(currentStatus.openingPriceAt)
+        : session.marketOpen;
+      const sessionStartMs = Math.max(openingPriceMs, listingTimeMs);
       const sessionTicks = sortedTicks.filter(tick => {
         const timestamp = Date.parse(tick.timestamp);
         return timestamp >= sessionStartMs &&
@@ -633,7 +637,9 @@ export function StockChart({
                 {timeRange === '1D'
                   ? getMarketStatus().specialSession
                     ? 'Muhurat session • 2:20 PM – 3:30 PM IST'
-                    : 'Pre-opening • 9:00 AM – 9:15 AM • NSE session • 9:15 AM – 3:30 PM IST'
+                    : getMarketStatus().date >= '2026-12-11'
+                      ? 'Pre-opening • 9:00 AM – 9:08 AM • Opening price • 9:09 AM • NSE session • 9:15 AM – 3:40 PM IST'
+                      : 'Pre-opening • 9:00 AM – 9:15 AM • NSE session • 9:15 AM – 3:30 PM IST'
                   : 'Weekday closing prices'} • {chartData.length} chart data points
               </span>
             )}
