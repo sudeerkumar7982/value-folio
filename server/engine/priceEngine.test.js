@@ -36,8 +36,8 @@ test('circuit limits stay fixed from the prior close for the trading day', () =>
     { timestamp: '2026-03-04T04:30:00.001Z', price: 142.5, eventId: 'circuit-reset-1772598600000' }
   ], { profile: { startingPrice: 150 }, sentiment: { sentimentScore: 80 } }, now);
 
-  assert.equal(metrics.lowerCircuit, 142.5);
-  assert.equal(metrics.upperCircuit, 180);
+  assert.equal(metrics.lowerCircuit, 139.5);
+  assert.equal(metrics.upperCircuit, 174);
 });
 
 test('a later same-day circuit hit does not re-anchor limits', () => {
@@ -49,8 +49,8 @@ test('a later same-day circuit hit does not re-anchor limits', () => {
     { timestamp: '2026-03-04T04:45:00.001Z', price: 135.38, eventId: 'circuit-reset-1772599500000' }
   ], { profile: { startingPrice: 150 }, sentiment: { sentimentScore: 80 } }, now);
 
-  assert.equal(metrics.lowerCircuit, 142.5);
-  assert.equal(metrics.upperCircuit, 180);
+  assert.equal(metrics.lowerCircuit, 139.5);
+  assert.equal(metrics.upperCircuit, 174);
 });
 
 test('circuit resets from previous sessions do not change today’s circuit anchor', () => {
@@ -61,6 +61,6 @@ test('circuit resets from previous sessions do not change today’s circuit anch
     { timestamp: '2026-03-04T04:00:00.000Z', price: 150, eventId: null }
   ], { profile: { startingPrice: 150 }, sentiment: { sentimentScore: 80 } }, now);
 
-  assert.equal(metrics.lowerCircuit, 142.5);
-  assert.equal(metrics.upperCircuit, 180);
+  assert.equal(metrics.lowerCircuit, 139.5);
+  assert.equal(metrics.upperCircuit, 174);
 });

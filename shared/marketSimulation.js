@@ -69,11 +69,16 @@ export function getDailyCircuitAnchor(priceTicks, startingPrice, nowMs = Date.no
 
 export function getSentimentCircuitPercentages(sentimentScore) {
   const score = Math.max(0, Math.min(100, Number(sentimentScore) || 0));
-  if (score >= 80) return { upperCircuitPct: 20, lowerCircuitPct: 5 };
-  if (score >= 60) return { upperCircuitPct: 15, lowerCircuitPct: 8 };
-  if (score >= 40) return { upperCircuitPct: 10, lowerCircuitPct: 10 };
-  if (score >= 20) return { upperCircuitPct: 8, lowerCircuitPct: 15 };
-  return { upperCircuitPct: 5, lowerCircuitPct: 20 };
+  const upperCircuitPct = score >= 50
+    ? 10 + (score - 50) * 0.2
+    : 5 + score * 0.1;
+  const lowerCircuitPct = score >= 50
+    ? 10 - (score - 50) * 0.1
+    : 20 - score * 0.2;
+  return {
+    upperCircuitPct: Number(upperCircuitPct.toFixed(1)),
+    lowerCircuitPct: Number(lowerCircuitPct.toFixed(1))
+  };
 }
 
 export function calculateEventDriftPercent(events, nowMs = Date.now(), intervalMs = 1000) {

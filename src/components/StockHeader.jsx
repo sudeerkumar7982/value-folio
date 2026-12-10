@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TrendingUp, TrendingDown, PlusCircle, ShoppingBag, RotateCcw, Settings, Activity, Radio, Rocket, ChevronDown, Layers, Flame, BarChart2, Briefcase, Moon, Sun, Bell } from 'lucide-react';
+import { getSentimentCircuitPercentages } from '../../shared/marketSimulation.js';
 
 export default function StockHeader({ 
   profile, 
@@ -227,25 +228,16 @@ export default function StockHeader({
                   const activeStock = (stocks || []).find(s => s.symbol === (profile?.symbol || activeSymbol)) || {};
                   const currentSentiment = activeStock.sentiment || metrics?.sentiment || profile?.sentiment || 'NEUTRAL';
                   const currentScore = activeStock.sentimentScore ?? metrics?.sentimentScore ?? profile?.sentimentScore ?? 50;
-
-                  let sentimentUpperPct = 10;
-                  let sentimentLowerPct = 10;
-
-                  if (currentSentiment === 'VERY_BULLISH' || currentScore >= 80) {
-                    sentimentUpperPct = 20; sentimentLowerPct = 5;
-                  } else if (currentSentiment === 'BULLISH' || currentScore >= 60) {
-                    sentimentUpperPct = 15; sentimentLowerPct = 8;
-                  } else if (currentSentiment === 'BEARISH' || (currentScore >= 20 && currentScore < 40)) {
-                    sentimentUpperPct = 8; sentimentLowerPct = 15;
-                  } else if (currentSentiment === 'VERY_BEARISH' || currentScore < 20) {
-                    sentimentUpperPct = 5; sentimentLowerPct = 20;
-                  }
+                  const { upperCircuitPct: sentimentUpperPct, lowerCircuitPct: sentimentLowerPct } =
+                    getSentimentCircuitPercentages(currentScore);
 
                   const basePrice = profile?.startingPrice || 100;
-                  const displayUpperPct = metrics?.upperCircuitPct ?? sentimentUpperPct;
-                  const displayLowerPct = metrics?.lowerCircuitPct ?? sentimentLowerPct;
-                  const upperCircuitVal = metrics?.upperCircuit || Number((basePrice * (1 + displayUpperPct / 100)).toFixed(2));
-                  const lowerCircuitVal = metrics?.lowerCircuit || Number((basePrice * (1 - displayLowerPct / 100)).toFixed(2));
+                  const displayUpperPct = sentimentUpperPct;
+                  const displayLowerPct = sentimentLowerPct;
+                  const upperCircuitVal = activeStock.upperCircuit ?? metrics?.upperCircuit ??
+                    Number((basePrice * (1 + displayUpperPct / 100)).toFixed(2));
+                  const lowerCircuitVal = activeStock.lowerCircuit ?? metrics?.lowerCircuit ??
+                    Number((basePrice * (1 - displayLowerPct / 100)).toFixed(2));
 
                   return (
                     <div className="flex items-center space-x-2 font-mono text-[11px]">

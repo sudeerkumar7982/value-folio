@@ -123,9 +123,12 @@ test('real-life event impact drives rally strength and circuit bands remain unch
   assert.ok(calculateEventDriftPercent([], nowMs, 1000) >
     calculateEventDriftPercent(strongBearishEvent, nowMs, 1000));
 
-  assert.deepEqual(getSentimentCircuitPercentages(85), { upperCircuitPct: 20, lowerCircuitPct: 5 });
+  assert.deepEqual(getSentimentCircuitPercentages(100), { upperCircuitPct: 20, lowerCircuitPct: 5 });
+  assert.deepEqual(getSentimentCircuitPercentages(85), { upperCircuitPct: 17, lowerCircuitPct: 6.5 });
+  assert.deepEqual(getSentimentCircuitPercentages(84), { upperCircuitPct: 16.8, lowerCircuitPct: 6.6 });
   assert.deepEqual(getSentimentCircuitPercentages(50), { upperCircuitPct: 10, lowerCircuitPct: 10 });
-  assert.deepEqual(getSentimentCircuitPercentages(15), { upperCircuitPct: 5, lowerCircuitPct: 20 });
+  assert.deepEqual(getSentimentCircuitPercentages(15), { upperCircuitPct: 6.5, lowerCircuitPct: 17 });
+  assert.deepEqual(getSentimentCircuitPercentages(0), { upperCircuitPct: 5, lowerCircuitPct: 20 });
 });
 
 test('event impact drives movement even when the sentiment label disagrees', () => {
