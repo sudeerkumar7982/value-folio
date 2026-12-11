@@ -258,11 +258,7 @@ export function StockChart({
           return { marketOpen: Date.parse(status.opensAt), marketClose: Date.parse(status.closesAt) };
         })();
       const sessionEndMs = session.marketClose;
-      const currentStatus = getMarketStatus(now.getTime());
-      const openingPriceMs = currentStatus.openingPriceAt
-        ? Date.parse(currentStatus.openingPriceAt)
-        : session.marketOpen;
-      const sessionStartMs = Math.max(openingPriceMs, listingTimeMs);
+      const sessionStartMs = Math.max(session.marketOpen, listingTimeMs);
       const sessionTicks = sortedTicks.filter(tick => {
         const timestamp = Date.parse(tick.timestamp);
         return timestamp >= sessionStartMs &&
