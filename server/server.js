@@ -638,11 +638,7 @@ DB.initialize().then(() => {
   setInterval(async () => {
     if (!marketLiveEnabled || !isMarketOpenAt() || marketTickInFlight) return;
     marketTickInFlight = true;
-    let releaseMarketTickLock;
     try {
-      releaseMarketTickLock = await DB.acquireMarketTickLock();
-      if (!releaseMarketTickLock) return;
-
       const allStocks = await DB.getAllStocks();
       if (Array.isArray(allStocks) && allStocks.length > 0) {
         for (const stock of allStocks) {
@@ -659,13 +655,6 @@ DB.initialize().then(() => {
     } catch (err) {
       console.error('Background market tick failed:', err.message);
     } finally {
-      if (releaseMarketTickLock) {
-        try {
-          await releaseMarketTickLock();
-        } catch (err) {
-          console.error('Failed to release market tick lock:', err.message);
-        }
-      }
       marketTickInFlight = false;
     }
   }, 1000);

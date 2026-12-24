@@ -19,7 +19,6 @@ import pg from 'pg';
 import { computeStockMetrics } from '../engine/priceEngine.js';
 import { simulateCatchUpTicks, ensureRichIntradayHistory } from '../../shared/marketSimulation.js';
 import { computeStockSentiment } from '../../shared/stockSentiment.js';
-import { createMarketTickLock } from './marketTickLock.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,7 +33,6 @@ const pool = process.env.DATABASE_URL
       keepAlive: true
     })
   : null;
-const acquireMarketTickLock = createMarketTickLock(pool);
 
 const INITIAL_DATA = {
   activeSymbol: '',
@@ -437,8 +435,6 @@ const dbMethods = {
     return true;
   },
 
-  acquireMarketTickLock,
-
   compactPriceHistory: async () => {
     if (!pool) return 0;
     await waitForTickFlush();
@@ -505,12 +501,6 @@ const dbMethods = {
         price     NUMERIC(16,4) NOT NULL,
         event_id  TEXT,
         label     TEXT
-      )
-    `);
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS market_tick_scheduler (
-        id SMALLINT PRIMARY KEY CHECK (id = 1),
-        last_tick_at TIMESTAMPTZ NOT NULL
       )
     `);
     await pool.query(`
